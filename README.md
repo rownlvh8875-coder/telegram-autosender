@@ -94,4 +94,4 @@ $process = Start-Process -FilePath .\dist\OneByOne.exe -ArgumentList '--self-tes
 $process.ExitCode
 ~~~
 
-릴리스 워크플로는 main의 release/v1.2.0.md가 변경되면 Windows에서 EXE를 빌드합니다. 로컬 화면, 가상 번호 검증, Excel 내보내기, 임의 데이터의 Windows DPAPI 처리를 확인한 후 v1.2.0을 게시합니다. 이미 게시된 릴리스를 덮어쓰지 않습니다.
+릴리스 워크플로는 main의 release/v1.2.0.md가 변경되면 Linux에서 Windows x64용으로 빌드하고 Wine으로 EXE를 실행합니다. 수동 실행은 Windows에서 빌드하고 검사합니다. 로컬 화면, 가상 번호 검증, Excel 내보내기, 임의 데이터의 Windows DPAPI 처리를 확인한 후 v1.2.0을 게시합니다. 이미 게시된 릴리스를 덮어쓰지 않습니다.

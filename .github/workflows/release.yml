@@ -12,7 +12,7 @@ concurrency:
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
-    runs-on: windows-2025
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'windows-2025' || 'ubuntu-24.04' }}
     timeout-minutes: 15
     permissions:
       contents: write
@@ -27,7 +27,20 @@ jobs:
         run: |
           python tools/build_exe.py
           if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
-      - name: Validate EXE and local operations without signing in
+      - name: Test the packaged Windows EXE under Wine
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          WINEDEBUG: '-all'
+          WINEDLLOVERRIDES: 'mscoree,mshtml='
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends wine64
+          timeout 100s /usr/lib/wine/wine64 dist/OneByOne.exe --self-test
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+      - name: Validate EXE on Windows without signing in
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $process = Start-Process -FilePath .\dist\OneByOne.exe -ArgumentList '--self-test' -PassThru
