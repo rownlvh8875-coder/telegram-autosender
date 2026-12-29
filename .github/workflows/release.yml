@@ -1,0 +1,47 @@
+name: Publish Windows EXE
+on:
+  push:
+    branches: [main]
+    paths: ['release/v1.2.0.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: onebyone-windows-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build portable Windows application
+        shell: pwsh
+        env:
+          GOTOOLCHAIN: go1.27.5
+        run: |
+          python tools/build_exe.py
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
+      - name: Validate EXE and local operations without signing in
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath .\dist\OneByOne.exe -ArgumentList '--self-test' -PassThru
+          if (!$process.WaitForExit(90000)) { throw 'EXE smoke test timed out' }
+          if ($process.ExitCode -ne 0) { throw "Smoke test failed with exit code $($process.ExitCode)" }
+          Get-FileHash -Path .\dist\OneByOne.exe -Algorithm SHA256
+      - name: Publish release and check uploaded asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create v1.2.0 dist/OneByOne.exe dist/SHA256SUMS.txt --title "한 명씩 1.2.0 · Windows x64" --notes-file release/v1.2.0.md --target "$env:GITHUB_SHA"
+          if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
+          gh release download v1.2.0 -p OneByOne.exe --dir checked
+          if ($LASTEXITCODE -ne 0) { throw 'Asset download failed' }
+          if ((Get-FileHash checked/OneByOne.exe).Hash -ne (Get-FileHash dist/OneByOne.exe).Hash) { throw 'Asset digest mismatch' }
+          gh release view v1.2.0 --json tagName,url,assets
