@@ -72,6 +72,9 @@ class FakeClient:
         return types.contacts.ResolvedPeer(types.PeerUser(uid), [], [user])
 
     async def send_message(self, peer, body, **kwargs):
+        if isinstance(peer, types.InputPeerSelf):
+            self.sent.append(("self", body, kwargs))
+            return SimpleNamespace(id=124)
         self.sent.append((peer.user_id, body, kwargs))
         if peer.user_id == 11:
             raise errors.UserPrivacyRestrictedError(None)

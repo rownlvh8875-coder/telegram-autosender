@@ -67,7 +67,7 @@ def build_deps(runtime, cache=None):
 def full_build(cache):
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
-    target = out / "OneByOne_1.4.0_Windows_x64.zip"
+    target = out / "OneByOne_2.0.0_Windows_x64.zip"
     with TemporaryDirectory(dir=out) as temp:
         runtime = Path(temp) / "runtime"
         with zipfile.ZipFile(fetch(PYTHON, PYTHON_HASH, cache)) as python:

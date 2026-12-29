@@ -70,7 +70,7 @@ def grid_tests(p):
     expect(p.locator("#warning")).to_contain_text("api_hash")
     p.click("#authdialog button.icon")
     p.click("#updates")
-    expect(p.locator("#versionText")).to_contain_text("v1.4.0")
+    expect(p.locator("#versionText")).to_contain_text("v2.0.0")
     expect(p.locator("#installUpdate")).to_be_hidden()
     calls = []
 
@@ -92,7 +92,7 @@ def grid_tests(p):
                 content_type="application/json",
                 body=json.dumps(
                     {
-                        "current": "v1.4.0",
+                        "current": "v2.0.0",
                         "available": "v9.9.9",
                         "automatic": False,
                         "portable": True,
@@ -224,6 +224,118 @@ def emoji_tests(p, auth):
     p.click("#yesBtn")
     expect(p.locator("#rcount")).to_have_text("0명")
     print("PASS emoji palette, selection, undo, personalization and per-row editing")
+
+
+def workspace_tests(p):
+    p.click("#paste")
+    p.fill(
+        "#pasteArea",
+        "회사명\t이름\t직급\t전화번호\t그룹\t개별 문구\n다온\t김하늘\t과장\t01000000000\t시공사\t🎉\n하늘\t이바다\t부장\t01000000001\t설계사\t\n한강\t정나무\t차장\t01000000002\t시공사\t\n예시\t별이\t사원\t01000000004\t시공사\t",
+    )
+    p.click("#applyPaste")
+    expect(p.locator("#rcount")).to_have_text("4명")
+    template = "{회사명} {이름} {직급}님, 내일 뵙겠습니다."
+    p.fill("#body", template)
+    expect(p.locator("#bubble")).to_contain_text(
+        "다온 김하늘 과장님, 내일 뵙겠습니다. 🎉"
+    )
+    mode = p.get_by_label("1행 방식", exact=True)
+    mode.select_option("대체")
+    expect(p.locator("#bubble")).to_have_text("🎉")
+    mode.select_option("추가")
+    p.click("#theme")
+    expect(p.locator("html")).to_have_class(re.compile("dark"))
+    expect(p.locator("#body")).to_have_value(template)
+    p.click("#book")
+    p.fill("#listName", "목록")
+    p.click("#saveList")
+    expect(p.locator("#myGroups")).to_contain_text("목록 · 4명")
+    p.keyboard.press("Escape")
+    p.click("#presets")
+    p.fill("#templateName", "내일")
+    p.click("#saveTemplate")
+    expect(p.locator("#myTemplates")).to_contain_text("내일")
+    p.keyboard.press("Escape")
+    p.fill("#body", "")
+    p.click("#presets")
+    p.click("#myTemplates .pickSaved")
+    expect(p.locator("#body")).to_have_value(template)
+    p.locator("#mediaFile").set_input_files(
+        {"name": "sample.txt", "mimeType": "text/plain", "buffer": b"abc"}
+    )
+    expect(p.locator("#fileSummary")).to_contain_text("sample.txt")
+    p.click("#preview")
+    expect(p.locator("#reviewNote")).to_contain_text("sample.txt")
+    p.click("#testSend")
+    expect(p.locator("#askText")).to_contain_text("내 텔레그램")
+    p.click("#yesBtn")
+    expect(p.locator("#toast")).to_contain_text("저장한 메시지로 보냈습니다")
+    p.click("#lookup")
+    p.click("#yesBtn")
+    expect(p.locator("#good")).to_have_text("4")
+    p.locator("#stop").wait_for(state="hidden")
+    expect(p.locator("#sendLabel")).to_contain_text("3명")
+    cbs = p.locator("#items input")
+    expect(cbs.nth(3)).not_to_be_checked()
+    cbs.nth(1).uncheck()
+    p.reload(wait_until="networkidle")
+    expect(p.locator("#sendLabel")).to_contain_text("2명")
+    expect(cbs.nth(0)).to_be_checked()
+    expect(cbs.nth(1)).not_to_be_checked()
+    expect(cbs.nth(2)).to_be_checked()
+    expect(cbs.nth(3)).not_to_be_checked()
+    p.select_option("#groupFilter", "시공사")
+    expect(p.locator("#items tr")).to_have_count(3)
+    p.select_option("#groupFilter", "설계사")
+    p.click("#send")
+    expect(p.locator("#outsideWarning")).to_be_visible()
+    p.check("#consent")
+    expect(p.locator("#confirm")).to_be_disabled()
+    p.check("#acceptOutside")
+    expect(p.locator("#confirm")).to_be_enabled()
+    p.click("#approval [data-close]")
+    p.select_option("#groupFilter", "")
+    cbs.nth(3).check()
+    p.click("#send")
+    expect(p.locator("#approvalFile")).to_contain_text("sample.txt")
+    expect(p.locator("#nameWarning")).to_be_visible()
+    p.check("#consent")
+    expect(p.locator("#confirm")).to_be_disabled()
+    p.check("#acceptNames")
+    p.check("#scheduleOn")
+    expect(p.locator("#scheduleAt")).to_be_visible()
+    expect(p.locator("#confirm")).to_be_enabled()
+    p.click("#confirm")
+    expect(p.locator("#stop")).to_have_text("예약 취소")
+    p.click("#stop")
+    expect(p.locator("#title")).to_have_text("전송 결과")
+    expect(p.locator("#sent")).to_have_text("0")
+    p.click("#restart")
+    p.click("#yesBtn")
+    expect(p.locator("#title")).to_have_text("메시지 작성")
+    p.click("#book")
+    p.click("#myGroups .pickSaved")
+    p.select_option("#selectTeam", "시공사")
+    p.click("#loadTeam")
+    expect(p.locator("#rcount")).to_have_text("3명")
+    expect(p.get_by_label("1행 개별 문구", exact=True)).to_have_value("")
+    p.click("#settings")
+    p.check("#setPw")
+    p.fill("#newPw", "temporary123")
+    p.fill("#repeatPw", "temporary123")
+    p.click("#savePrefs")
+    p.click("#lockNow")
+    expect(p.locator("#locked")).to_be_visible()
+    p.keyboard.press("Escape")
+    expect(p.locator("#locked")).to_be_visible()
+    expect(p.locator("#compose")).to_be_hidden()
+    p.fill("#unlockPw", "temporary123")
+    p.click("#unlock")
+    expect(p.locator("#rcount")).to_have_text("3명")
+    expect(p.locator("#compose")).to_be_visible()
+    print(
+        "PASS saved lists, templates, dark theme, attachment, test delivery, reload, mismatch, schedule, lock"
+    )
 
 
 def scenario(browser, auth):
@@ -369,6 +481,7 @@ def scenario(browser, auth):
             p.click("#yesBtn")
             expect(p.get_by_label("1행 이름", exact=True)).to_have_value("")
             print("Downloaded Excel categories and result recovery verified")
+            workspace_tests(p)
         assert not errs, errs
         p.click("#quit")
         p.click("#yesBtn")

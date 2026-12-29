@@ -65,6 +65,7 @@ class Account:
         self.remember = False
         self.warning = ""
         self.task = None
+        self.phase = ""
 
     def saved(self):
         return bool(self.path and self.path.exists())
@@ -77,6 +78,7 @@ class Account:
     def status(self):
         return {
             "auth": self.auth,
+            "phase": self.phase,
             "who": account_name(self.me)
             + "  ·  "
             + ("끝번호 " + self.me.phone[-4:] if self.me.phone else "연결됨")
@@ -91,6 +93,7 @@ class Account:
         cl = self.client
         self.client = self.me = self.qr = None
         self.auth = "off"
+        self.phase = ""
         if cl:
             if logout and cl.is_connected():
                 try:
@@ -108,6 +111,7 @@ class Account:
         self.me = me
         self.qr = None
         self.auth = "on"
+        self.phase = ""
         if self.remember:
             try:
                 info = [
@@ -161,7 +165,7 @@ class Account:
                 int(api_id),
                 api_hash,
                 device_model="One by One · PC",
-                app_version="1.4.0",
+                app_version="2.0.0",
                 lang_code="ko",
                 system_lang_code="ko",
                 request_retries=0,
@@ -169,8 +173,10 @@ class Account:
                 flood_sleep_threshold=0,
                 raise_last_call_error=True,
             )
+            self.phase = "텔레그램 서버 연결"
             await asyncio.wait_for(cl.connect(), 28)
             if resume:
+                self.phase = "저장한 계정 확인"
                 me = await asyncio.wait_for(cl.get_me(), 18)
                 require(
                     me,
@@ -178,11 +184,13 @@ class Account:
                 )
             else:
                 for _ in range(4):
+                    self.phase = "로그인 QR 발급"
                     qr = await asyncio.wait_for(cl.qr_login(), 20)
                     code = qrcode.QRCode(border=4)
                     code.add_data(qr.url)
                     self.qr = code.get_matrix()
                     self.auth = "qr"
+                    self.phase = "휴대폰 승인"
                     try:
                         me = await qr.wait()
                         break
@@ -196,10 +204,11 @@ class Account:
             self.auth = "password"
             self.qr = None
         except Exception as ex:
-            self.warning = login_error(ex)
+            self.warning = login_error(ex, self.phase)
             await self.close()
 
     async def password(self, pw):
+        self.phase = "2단계 인증"
         try:
             user = await asyncio.wait_for(self.client.sign_in(password=pw), 30)
             self.warning = ""
@@ -208,7 +217,7 @@ class Account:
             self.auth = "password"
             self.warning = "2단계 인증 비밀번호를 확인하세요."
         except Exception as ex:
-            self.warning = login_error(ex)
+            self.warning = login_error(ex, self.phase)
             await self.close()
 
     async def cancel(self, forget=False):
@@ -221,7 +230,7 @@ class Account:
         await self.close(logout=bool(self.me and (forget or not self.remember)))
 
 
-def login_error(ex):
+def login_error(ex, phase=""):
     if isinstance(ex, Notice):
         return str(ex)
     if isinstance(ex, errors.ApiIdInvalidError):
@@ -229,7 +238,19 @@ def login_error(ex):
     if isinstance(ex, errors.FloodError):
         return f"텔레그램 로그인 제한입니다. {getattr(ex, 'seconds', '지정된 ')}초 후 다시 시도하세요."
     if isinstance(ex, (TimeoutError, OSError)):
-        return "텔레그램 연결을 확인하세요. 네트워크 연결이 원활하지 않습니다."
+        reason = (
+            "응답 시간 초과"
+            if isinstance(ex, TimeoutError)
+            else "접속 거부"
+            if isinstance(ex, ConnectionRefusedError)
+            else "통신 실패"
+        )
+        code = getattr(ex, "winerror", None)
+        return (
+            f"{phase or '연결 준비'} · {reason}"
+            + (f" (Windows {code})" if type(code) is int else "")
+            + ". 네트워크 상태와 사내 사용 허용 여부를 확인하세요. 이 오류로 API 정보가 틀렸는지는 판단할 수 없습니다."
+        )
     return (
         "연결 실패 ("
         + type(ex).__name__

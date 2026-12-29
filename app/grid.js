@@ -1,8 +1,11 @@
 'use strict';
 // Only render the current page, even when an Excel file contains 10,000 rows.
 function contactTable() {
-  const blank = () => ['', '', ''];
-  const filled = (row) => row.some((cell) => cell.trim());
+  const blank = () => ['', '', '', '', '', '', ''];
+  const cols = [0, 1, 2, 3, 4, 5, 6];
+  const labels = ['이름', '전화번호', '개별 문구', '회사명', '직급', '그룹', '방식'];
+  const asRow = (values) => Object.assign(blank(), values);
+  const filled = (row) => row.slice(0, 6).some((cell) => cell.trim());
   const pageSize = 50,
     minimum = 5,
     limit = 10000;
@@ -110,42 +113,57 @@ function contactTable() {
         tr = node('tr');
       tr.dataset.row = i;
       tr.append(node('td', i + 1, 'serial'));
-      ['이름', '전화번호', '개별 문구'].forEach((label, j) => {
+      cols.forEach((j) => {
+        const label = labels[j];
         const td = node('td'),
-          field = node(j === 2 ? 'textarea' : 'input');
+          field = node(j === 2 ? 'textarea' : j === 6 ? 'select' : 'input');
+        if (j === 6) {
+          for (const mode of ['자동', '추가', '대체'])
+            field.add(new Option(mode, mode === '자동' ? '' : mode));
+          field.title = '자동 방식은 이모티콘만 있으면 공통 문구에 추가합니다. 글이 있으면 대체합니다.';
+          if (row[j] === '자동') row[j] = '';
+          if (row[j] && !['추가', '대체'].includes(row[j])) field.add(new Option('확인', row[j]));
+        }
         field.dataset.col = j;
         field.autocomplete = 'off';
         field.spellcheck = false;
         field.setAttribute('aria-label', i + 1 + '행 ' + label);
-        if (j === 1) field.type = 'tel';
+        if (j === 1) {
+          field.type = 'tel';
+          td.className = 'phoneCell';
+          td.dataset.safe = desk.hide(row[j], true);
+        }
         if (j === 2) field.rows = 1;
         field.value = row[j];
-        if (i === 0) field.placeholder = ['이름 입력', '010-0000-0000', '비우면 공통 문구'][j];
+        if (i === 0 && j !== 6)
+          field.placeholder = ['이름', '010-0000-0000', '공통 문구 사용', '회사명', '직급', '그룹'][j];
         field.onfocus = () => select(i);
         field.oninput = () => {
           row[j] = field.value;
+          if (j === 1) td.dataset.safe = desk.hide(row[j], true);
           changed(i);
         };
         field.onpaste = (e) => {
           const t = e.clipboardData.getData('text/plain');
-          // Free text in the last column may itself contain commas or newlines.
-          if (j === 2) return;
+          // Individual text may itself contain commas or newlines.
+          if (j === 2 || j === 6) return;
           if (!/[\r\n\t,]/.test(t) && !(j === 0 && /\d[\d .()-]{7,}$/.test(t))) return;
           e.preventDefault();
           paste(t, i, j);
         };
         field.onkeydown = (e) => {
           if (e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return;
+          if (j === 6 && e.key !== 'Tab') return;
           if (e.key === 'Enter' && !(j === 2 && e.shiftKey)) {
             e.preventDefault();
             const next = i + (e.shiftKey ? -1 : 1);
             if (next === rows.length) append(j);
             else focus(next, j);
           } else if (e.key === 'Tab') {
-            const next = i * 3 + j + (e.shiftKey ? -1 : 1);
-            if (next >= 0 && next < rows.length * 3) {
+            const next = i * cols.length + cols.indexOf(j) + (e.shiftKey ? -1 : 1);
+            if (next >= 0 && next < rows.length * cols.length) {
               e.preventDefault();
-              focus(Math.floor(next / 3), next % 3);
+              focus(Math.floor(next / cols.length), cols[next % cols.length]);
             }
           } else if (j !== 2 && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
             e.preventDefault();
@@ -173,7 +191,7 @@ function contactTable() {
           filled(row) &&
           !(await ask(
             '연락처를 삭제할까요?',
-            (row[0] || '이름 없음') + ' · ' + row[1] + ' 행을 지웁니다.',
+            (row[0] || '이름 없음') + ' · ' + desk.hide(row[1]) + ' 행을 지웁니다.',
             '행 삭제',
           ))
         )
@@ -211,7 +229,7 @@ function contactTable() {
     focus(rows.length - 1, j);
   }
   function set(values, custom = {}) {
-    rows = Array.isArray(values) ? values.map((row) => row.slice()) : [];
+    rows = Array.isArray(values) ? values.map(asRow) : [];
     rows.forEach((row, i) => emoji.restore(row, emoji.rawPositions(row[2], custom?.[i + 1])));
     issues.clear();
     active = offset = draftIndex = 0;
@@ -229,9 +247,9 @@ function contactTable() {
       const singleColumn = !/[\t,]/.test(t) && cells.every((r) => !r[0] && !r[2]);
       const names = !bulk && singleColumn && col === 0 && cells.every((r) => !/[0-9]/.test(r[1]));
       const updates = cells.map((r, k) => {
-        if (!singleColumn || bulk) return r;
+        if (!singleColumn || bulk) return asRow(r);
         const merged = (rows[start + k] || blank()).slice();
-        merged[names ? 0 : 1] = r[1];
+        merged[col >= 3 ? col : names ? 0 : 1] = r[1];
         if (rows[start + k]) emoji.restore(merged, emoji.get(rows[start + k]));
         return merged;
       });

@@ -44,6 +44,9 @@ def bundle(work, cache):
         put(payload, "runtime/dependencies.zip", (work / "deps.zip").read_bytes())
         for name in (
             "start.py",
+            "desk.js",
+            "desk.css",
+            "vault.py",
             "account.py",
             "batch.py",
             "contacts.py",

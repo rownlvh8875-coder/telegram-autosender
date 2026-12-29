@@ -89,7 +89,8 @@ class EmojiTests(unittest.IsolatedAsyncioTestCase):
         await self.b.task
         self.assertFalse(self.b.account.client.sent)
         await self.b.command(
-            "send", {"tag": self.b.tag, "ids": [1, 2], "confirm": True}
+            "send",
+            {"tag": self.b.tag, "ids": [1, 2], "confirm": True, "acceptNames": True},
         )
         await self.b.task
         first, second = self.b.account.client.sent

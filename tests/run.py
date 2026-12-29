@@ -10,7 +10,13 @@ env = os.environ.copy()
 env["PYTHONPATH"] = os.pathsep.join(
     filter(None, [str(root / "app"), env.get("PYTHONPATH")])
 )
-for test in ["test_core.py", "test_updates.py", "test_emojis.py", "test_ui.py"]:
+for test in [
+    "test_core.py",
+    "test_updates.py",
+    "test_emojis.py",
+    "test_workspace.py",
+    "test_ui.py",
+]:
     subprocess.run(
         [sys.executable, "-B", str(root / "tests" / test)],
         cwd=root,

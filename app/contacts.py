@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass, field
 from zipfile import ZipFile
 
+from defusedxml.ElementTree import iterparse
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
@@ -43,7 +44,7 @@ def display(num):
     return "010-" + num[5:9] + "-" + num[9:] if num.startswith("+8210") else num
 
 
-def from_file(data, ext):
+def from_file(data, ext, info=None):
     require(0 < len(data) <= 5 * 1024 * 1024, "빈 파일이거나 용량이 5MB를 넘습니다.")
     if ext == "xlsx":
         try:
@@ -63,10 +64,34 @@ def from_file(data, ext):
                     "첫 시트를 보이게 하거나 대상자만 복사해 붙여넣으세요.",
                 )
 
+                # Read hidden flags separately so the workbook remains read-only and bounded.
+                hidden = set()
+                with (
+                    ZipFile(io.BytesIO(data)) as archive,
+                    archive.open(sheet._worksheet_path) as source,
+                ):
+                    for _, el in iterparse(source, events=("end",)):
+                        if el.tag.endswith("}row") and (
+                            el.get("hidden") in ("1", "true", "True")
+                            or el.get("ht") in ("0", "0.0")
+                        ):
+                            hidden.add(int(el.get("r")))
+                        if el.tag.endswith("}sheetFormatPr") and el.get(
+                            "zeroHeight"
+                        ) in ("1", "true", "True"):
+                            raise Notice(
+                                "기본 행 높이가 숨김입니다. 표시된 행만 복사해 주세요."
+                            )
+                        el.clear()
+                if info is not None:
+                    info["hidden"] = len(hidden)
+
                 def lines():
                     sheet.reset_dimensions()
-                    for k, cells in enumerate(sheet.iter_rows(max_col=4)):
-                        require(k < 10000, "첫 시트의 사용 범위를 줄여 주세요.")
+                    for k, cells in enumerate(sheet.iter_rows(max_col=8)):
+                        require(k <= 10000, "첫 시트의 사용 범위를 줄여 주세요.")
+                        if k + 1 in hidden:
+                            continue
                         require(
                             not any(c.data_type == "f" for c in cells),
                             "수식이 있습니다. 값으로 붙여넣어 주세요.",
@@ -108,8 +133,8 @@ def to_text(lines):
         if not values:
             continue
         require(
-            len(values) <= 3,
-            "열이 많습니다. 이름, 전화번호, 개별 문구 열만 복사해 주세요.",
+            len(values) <= 7,
+            "최대 7열입니다. 입력 예시의 열 구성을 확인하세요.",
         )
         writer.writerow(values)
         require(out.tell() <= 1_000_000, "불러올 데이터가 너무 큽니다.")
@@ -129,6 +154,11 @@ class Row:
     profile: str = ""
     when: str = ""
     custom: list = field(default_factory=list)
+    company: str = ""
+    title: str = ""
+    group: str = ""
+    mismatch: bool = False
+    mode: str = ""
     peer: object = field(default=None, repr=False)
 
     def mark(self, state, note=""):
@@ -141,6 +171,11 @@ class Row:
             "phone": display(self.phone) if self.phone else self.raw,
             "body": self.body,
             "custom": self.custom,
+            "company": self.company,
+            "title": self.title,
+            "group": self.group,
+            "mismatch": self.mismatch,
+            "mode": self.mode,
             "state": self.state,
             "note": self.note,
             "profile": self.profile,
@@ -149,34 +184,65 @@ class Row:
 
 
 def records_from_text(text):
-    """Convert Excel clipboard or file rows to three unexpanded cell values."""
+    """Convert Excel clipboard or file rows to unexpanded cell values."""
     require(isinstance(text, str) and len(text) <= 1_000_000, "목록이 너무 큽니다.")
     text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     delim = "\t" if "\t" in text else ","
     records = []
+    headers = None
+    aliases = {
+        "이름": 0,
+        "성명": 0,
+        "name": 0,
+        "전화번호": 1,
+        "연락처": 1,
+        "휴대폰": 1,
+        "핸드폰": 1,
+        "휴대폰번호": 1,
+        "핸드폰번호": 1,
+        "phone": 1,
+        "mobile": 1,
+        "개별문구": 2,
+        "메시지": 2,
+        "개별메시지": 2,
+        "회사명": 3,
+        "회사": 3,
+        "업체명": 3,
+        "직급": 4,
+        "직책": 4,
+        "그룹": 5,
+        "분류": 5,
+        "방식": 6,
+        "문구방식": 6,
+    }
     try:
         for cells in csv.reader(io.StringIO(text), delimiter=delim, strict=True):
             cells = [clean(c) for c in cells]
             if not any(cells):
                 continue
-            require(
-                len(cells) <= 3,
-                "이름, 전화번호, 개별 문구 순서로 최대 세 열을 입력하세요. 문구에 쉼표가 있다면 엑셀에서 붙여넣으세요.",
-            )
-            if not records and any(
-                c.replace(" ", "").lower()
-                in (
-                    "전화번호",
-                    "연락처",
-                    "휴대폰",
-                    "휴대폰번호",
-                    "핸드폰번호",
-                    "phone",
-                    "mobile",
+            require(len(cells) <= 7, "최대 7열입니다. 입력 예시를 확인하세요.")
+            if not records and headers is None:
+                indexes = [aliases.get(c.replace(" ", "").lower()) for c in cells]
+                if 1 in indexes:
+                    # Ignore unnamed trailing columns from the clipboard.
+                    while (
+                        indexes and indexes[-1] is None and not cells[len(indexes) - 1]
+                    ):
+                        indexes.pop()
+                    require(
+                        None not in indexes and len(set(indexes)) == len(indexes),
+                        "첫 행의 제목이 중복되거나 알 수 없는 열이 있습니다. 입력 예시를 확인하세요.",
+                    )
+                    headers = indexes
+                    continue
+            if headers is not None:
+                require(
+                    not any(cells[len(headers) :]), "제목이 없는 열에 값이 있습니다."
                 )
-                for c in cells[:2]
-            ):
-                continue
+                row = [""] * 7
+                for pos, value in zip(headers, cells):
+                    row[pos] = value
+                cells = row
             if len(cells) == 1:
                 name, raw, override = "", cells[0], ""
                 if not normalize(raw):
@@ -185,12 +251,15 @@ def records_from_text(text):
                         name, raw = match[1], match[2]
             else:
                 name, raw = cells[:2]
-                override = cells[2] if len(cells) == 3 else ""
+                override = cells[2] if len(cells) >= 3 else ""
             require(
                 len(name) <= 100 and len(raw) <= 80 and "\n" not in raw + name,
                 "이름 또는 전화번호 열을 확인하세요. 번호만 입력하거나 이름을 첫 열에 넣어 주세요.",
             )
-            records.append((name, raw, override))
+            extra = cells[3:]
+            records.append(
+                (name, raw, override, *extra) if any(extra) else (name, raw, override)
+            )
     except csv.Error:
         raise Notice("따옴표 또는 열 구분이 잘못되었습니다.")
     require(len(records) <= 10000, "한 번에 10,000행 이하로 입력하세요.")
@@ -200,7 +269,7 @@ def records_from_text(text):
 def grid_records(data):
     # Grid cells are literal. In particular never re-interpret a name as a header.
     if isinstance(data, str):
-        return records_from_text(data)
+        data = [list(row) for row in records_from_text(data)]
     require(
         isinstance(data, list) and len(data) <= 10000,
         "한 번에 10,000행 이하로 입력하세요.",
@@ -210,28 +279,46 @@ def grid_records(data):
     for row in data:
         require(
             isinstance(row, list)
-            and len(row) == 3
+            and 3 <= len(row) <= 7
             and all(isinstance(x, str) for x in row),
             "연락처 표를 확인하세요.",
         )
         size += sum(map(len, row))
         require(size <= 1_000_000, "목록이 너무 큽니다.")
-        name, raw, override = map(clean, row)
+        name, raw, override, company, title, group, mode = map(
+            clean, row + [""] * (7 - len(row))
+        )
+        require(
+            max(len(company), len(title), len(group)) <= 100
+            and not any(c in company + title + group for c in "\n\t\r"),
+            "회사명·직급·그룹은 한 줄에 각각 100자까지 입력하세요.",
+        )
+        require(
+            mode in ("", "추가", "대체", "자동"),
+            "개별 문구 방식은 추가, 대체, 자동 중 선택하세요.",
+        )
         require(
             len(name) <= 100
             and len(raw) <= 80
             and not any(c in name + raw for c in "\r\n\t"),
             "이름과 전화번호 칸을 확인하세요.",
         )
-        if name or raw or override:
-            records.append((name, raw, override))
+        if any([name, raw, override, company, title, group]):
+            records.append((name, raw, override, company, title, group, mode))
     return records
 
 
-def expand(msg, name, spans):
+TOKEN = re.compile(r"\{(이름|회사명|직급|그룹)\}")
+
+
+def expand(msg, fields, spans):
     """Telegram measures offsets in UTF-16 units, as do textarea selections."""
+
+    def fill(piece):
+        return TOKEN.sub(lambda m: fields[m[1]], piece)
+
     if not spans:
-        return msg.replace("{이름}", name), []
+        return fill(msg), []
     invalid = "커스텀 이모티콘 위치가 바뀌었습니다. 이모티콘을 다시 선택하세요."
     require(
         isinstance(spans, list) and len(spans) <= 100,
@@ -256,9 +343,7 @@ def expand(msg, name, spans):
         data = alt.encode("utf-16-le")
         require(raw[2 * start : 2 * start + len(data)] == data, invalid)
         try:
-            piece = (
-                raw[cursor * 2 : start * 2].decode("utf-16-le").replace("{이름}", name)
-            )
+            piece = fill(raw[cursor * 2 : start * 2].decode("utf-16-le"))
         except UnicodeDecodeError:
             raise Notice(invalid) from None
         units += len(piece.encode("utf-16-le")) // 2
@@ -266,7 +351,7 @@ def expand(msg, name, spans):
         parts.extend([piece, alt])
         cursor = start + len(data) // 2
         units += len(data) // 2
-    parts.append(raw[2 * cursor :].decode("utf-16-le").replace("{이름}", name))
+    parts.append(fill(raw[2 * cursor :].decode("utf-16-le")))
     return "".join(parts), result
 
 
@@ -284,16 +369,46 @@ def parse(text, template, *, draft=False, custom=None):
     seen = {}
     has_content = bool(template or any(record[2] for record in records))
     rows = []
-    for idx, (name, raw, override) in enumerate(records, 1):
+    for idx, (name, raw, override, company, title, group, mode) in enumerate(
+        records, 1
+    ):
         num = normalize(raw)
-        msg = override or template
+        fields = {"이름": name, "회사명": company, "직급": title, "그룹": group}
+        if mode in ("", "자동"):
+            mode = (
+                "추가"
+                if override
+                and not any(c.isalnum() for c in re.sub("[0-9]️?⃣", "", override))
+                else "대체"
+            )
+        append = bool(override and template and mode == "추가")
+        msg = template + " " + override if append else override or template
         require(
             len(msg) <= 20000, "너무 긴 문구가 있습니다. 최대 4,096자로 줄여 주세요."
         )
-        body, marks = expand(msg, name, custom.get(str(idx) if override else "0"))
+        if append:
+            body, marks = expand(template, fields, custom.get("0"))
+            tail, end = expand(override, fields, custom.get(str(idx)))
+            shift = len(body.encode("utf-16-le")) // 2 + 1
+            body += " " + tail
+            marks.extend([[offset + shift, alt, key] for offset, alt, key in end])
+        else:
+            body, marks = expand(msg, fields, custom.get(str(idx) if override else "0"))
+        missing = next((k for k in TOKEN.findall(msg) if not fields[k]), None)
         if len(body) > 4096:
             body = body[:4097]
-        r = Row(idx, name, raw, num, body, custom=marks if len(body) <= 4096 else [])
+        r = Row(
+            idx,
+            name,
+            raw,
+            num,
+            body,
+            company=company,
+            title=title,
+            group=group,
+            mode="추가" if append else "대체" if override else "공통",
+            custom=marks if len(body) <= 4096 else [],
+        )
         if normalize(name):
             r.mark(
                 "입력 오류",
@@ -305,8 +420,13 @@ def parse(text, template, *, draft=False, custom=None):
             r.mark(
                 "중복 제외", f"{seen[num]}번과 동일한 번호입니다. 첫 행만 사용합니다."
             )
-        elif not name and "{이름}" in msg:
-            r.mark("입력 오류", "이름을 입력하거나 {이름}을 지워 주세요.")
+        elif missing:
+            r.mark(
+                "입력 오류",
+                f"{missing} 칸을 채우거나 {{{missing}}} 표시를 지워 주세요.",
+            )
+        elif len(marks) > 100:
+            r.mark("입력 오류", "합친 문구의 커스텀 이모티콘은 100개까지 가능합니다.")
         elif not body.strip() and (not draft or has_content):
             r.mark("입력 오류", "전송할 문구가 비어 있습니다.")
         elif len(body.encode("utf-16-le")) > 8192:
@@ -355,6 +475,9 @@ def report(rows):
         "상태",
         "사유 및 확인 사항",
         "처리 시각 (PC)",
+        "회사명",
+        "직급",
+        "그룹",
     ]
     for title, group in [
         (
@@ -378,7 +501,7 @@ def report(rows):
         sh = wb.create_sheet(title)
         sh.sheet_view.showGridLines = False
         sh.freeze_panes = "D2"
-        for j, n in enumerate([8, 19, 23, 29, 17, 58, 24], 1):
+        for j, n in enumerate([8, 19, 23, 29, 17, 58, 24, 24, 16, 18], 1):
             sh.column_dimensions[get_column_letter(j)].width = n
         sh.append(fields)
         for r in group:
@@ -391,6 +514,9 @@ def report(rows):
                     r.state,
                     r.note,
                     r.when,
+                    r.company,
+                    r.title,
+                    r.group,
                 ]
             )
         for i, cells in enumerate(sh, 1):

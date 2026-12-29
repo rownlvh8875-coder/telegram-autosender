@@ -2,7 +2,7 @@ name: Publish Windows EXE
 on:
   push:
     branches: [main]
-    paths: ['release/v1.4.0.md']
+    paths: ['release/v2.0.0.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -43,9 +43,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create v1.4.0 dist/OneByOne.exe dist/SHA256SUMS.txt --title "한 명씩 1.4.0 · Windows x64" --notes-file release/v1.4.0.md --target "$env:GITHUB_SHA"
+          gh release create v2.0.0 dist/OneByOne.exe dist/SHA256SUMS.txt --title "한 명씩 2.0.0 · Windows x64" --notes-file release/v2.0.0.md --target "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
-          gh release download v1.4.0 -p OneByOne.exe --dir checked
+          gh release download v2.0.0 -p OneByOne.exe --dir checked
           if ($LASTEXITCODE -ne 0) { throw 'Asset download failed' }
           if ((Get-FileHash checked/OneByOne.exe).Hash -ne (Get-FileHash dist/OneByOne.exe).Hash) { throw 'Asset digest mismatch' }
-          gh release view v1.4.0 --json tagName,url,assets
+          gh release view v2.0.0 --json tagName,url,assets

@@ -22,11 +22,14 @@ from contacts import (
     require,
 )
 from updater import Updater, sha
+from vault import Vault, storage_root
 
 HERE = Path(__file__).resolve().parent
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/desk.js": ("desk.js", "text/javascript; charset=utf-8"),
+    "/desk.css": ("desk.css", "text/css; charset=utf-8"),
     "/emojis.js": ("emojis.js", "text/javascript; charset=utf-8"),
     "/emoji-data.json": ("emoji-data.json", "application/json; charset=utf-8"),
     "/UNICODE.txt": ("UNICODE.txt", "text/plain; charset=utf-8"),
@@ -108,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
 class Local(ThreadingHTTPServer):
     allow_reuse_address = False
 
-    def __init__(self, exe=None):
+    def __init__(self, exe=None, root=None):
         super().__init__(("127.0.0.1", 0), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.token = secrets.token_urlsafe(32)
@@ -117,7 +120,8 @@ class Local(ThreadingHTTPServer):
         self.lock = asyncio.Lock()
         self.last = time.monotonic()
         self.quit = asyncio.Event()
-        self.app = Batch()
+        self.vault = Vault(root)
+        self.app = Batch(self.vault)
         self.updater = Updater(exe)
         self.installing = False
         self.open_browser = True
@@ -128,6 +132,12 @@ class Local(ThreadingHTTPServer):
 
     async def handle_api(self, p):
         op = p.get("op")
+        if op == "guard" or (op == "state" and self.vault.expired()):
+            self.last = time.monotonic()
+            return self.vault.status()
+        if op == "unlock" or op == "lock" or op == "active":
+            return self.vault.command(op, p)
+        require(not self.vault.expired(), "잠금을 먼저 해제하세요.")
         if op in ("update_status", "update_check", "update_settings", "update_install"):
             require(
                 not self.quit.is_set() and not self.installing,
@@ -156,6 +166,16 @@ class Local(ThreadingHTTPServer):
             )
             require(not self.quit.is_set(), "프로그램을 종료하는 중입니다.")
             self.last = time.monotonic()
+            require(not self.vault.expired(), "잠금을 먼저 해제하세요.")
+            if op in (
+                "save_item",
+                "delete_item",
+                "load_item",
+                "preferences",
+                "erase_history",
+            ):
+                require(not self.app.job, "진행 중인 작업을 마친 뒤 변경하세요.")
+                return self.vault.command(op, p)
             if op == "draft":
                 return draft_preview(
                     p.get("text", ""),
@@ -167,10 +187,14 @@ class Local(ThreadingHTTPServer):
                 return {"cells": records_from_text(p["text"])}
             if op == "import":
                 require(not self.app.job, "작업을 마친 후에 불러오세요.")
+                info = {}
                 return {
                     "cells": records_from_text(
-                        from_file(base64.b64decode(p["data"], validate=True), p["ext"])
-                    )
+                        from_file(
+                            base64.b64decode(p["data"], validate=True), p["ext"], info
+                        )
+                    ),
+                    **info,
                 }
             if op == "report":
                 require(
@@ -215,6 +239,11 @@ class Local(ThreadingHTTPServer):
                 await asyncio.sleep(0.5)
                 if self.reopen():
                     self.launch_browser()
+                if not self.vault.failed and time.time() >= self.vault.next_cleanup:
+                    try:
+                        self.vault.cleanup()
+                    except Exception:
+                        self.vault.next_cleanup = time.time() + 60
                 if time.monotonic() - self.last > 130:
                     self.app.stop.set()
                     if not self.app.job:
@@ -242,6 +271,26 @@ async def smoke_test():
         from account import dpapi
 
         sample = secrets.token_bytes(32)
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            vault = Vault(Path(td))
+            vault.command(
+                "preferences", dict(idle=5, days=7, change=True, password=sample.hex())
+            )
+            vault.command(
+                "save_item", dict(kind="templates", name="예시", value="공통 인사")
+            )
+            vault.record("offline")
+            vault = Vault(Path(td))
+            if not vault.expired():
+                raise RuntimeError("Missing lock")
+            vault.command("unlock", {"password": sample.hex()})
+            if (
+                not vault.seen("offline")
+                or vault.data["templates"]["예시"] != "공통 인사"
+            ):
+                raise RuntimeError("Storage error")
         if dpapi(dpapi(sample), True) != sample:
             raise RuntimeError("DPAPI check failed")
     server = Local()
@@ -349,7 +398,7 @@ async def main():
             if len(sys.argv) == 3 and sys.argv[1] == "--portable"
             else None
         )
-        server = Local(exe)
+        server = Local(exe, root=storage_root())
         server.reopen = lambda: kernel.WaitForSingleObject(event, 0) == 0
         await server.run()
     finally:

@@ -1,6 +1,11 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const paths = {
+  settings:
+    'M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2 M14 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M9 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M19 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+  moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  sun: 'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2 M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0',
+  clip: 'M21 11 12 20a6 6 0 1 1-8-9l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 1 1-3-3l8-8',
   smile: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 6 8 0M9 9v1m6-1v1',
   undo: 'M9 5 3 11l6 6m-6-6h11q7 0 7 8',
   plus: 'M5 12h14M12 5v14',
@@ -98,6 +103,7 @@ const isIssue = (r) =>
 const isSent = (r) => r.state === '전송 완료';
 
 const emoji = emojiTools();
+const desk = desktop();
 const grid = contactTable();
 function form() {
   const rows = grid.data();
@@ -154,8 +160,12 @@ function renderDraft(d) {
   text('index', (d.count ? d.index + 1 : 0) + ' / ' + d.count);
   $('prev').disabled = d.index === 0;
   $('next').disabled = d.index >= d.count - 1;
-  text('recipient', r?.name || (r ? '이름 없음' : '받는 사람'));
-  text('rphone', r?.phone || '개인 대화');
+  text(
+    'recipient',
+    r ? [r.company, r.name || '이름 없음', r.title].filter(Boolean).join(' ') : '받는 사람',
+  );
+  text('rphone', r?.phone ? desk.hide(r.phone) : '개인 대화');
+  desk.meta(r);
   $('avatar').classList.toggle('filled', !!r?.name);
   if (r?.name) text('avatar', Array.from(r.name)[0]);
   else {
@@ -186,7 +196,7 @@ function edit(changed = true) {
   clearTimeout(draftTimer);
   draftTimer = setTimeout(
     async () => {
-      if (closed || step !== 1) return;
+      if (closed || step !== 1 || desk.blocked()) return;
       try {
         const d = await api('draft', { ...form(), index: draftIndex });
         if (ticket !== draftRev || step !== 1) return;
@@ -252,6 +262,13 @@ function buttons() {
     'load',
     'empty',
     'presets',
+    'book',
+    'attach',
+    'detach',
+    'company',
+    'jobTitle',
+    'team',
+    'settings',
     'account',
     'quit',
   ])
@@ -306,17 +323,19 @@ function buttons() {
             ? '조회할 번호 ' + model.rows.filter(isWaiting).length + '개 · 조회 간격 3초 이상'
             : '전송할 수 있는 대상이 없습니다.',
   );
+  desk.buttons(valid);
   show('meter', !!model.job);
   $('meter').max = model.total || 1;
   $('meter').value = model.done || 0;
 }
 function details(r) {
-  text('dtitle', r.idx + '. ' + (r.name || '이름 없음') + ' · ' + (r.phone || '번호 없음'));
+  text('dtitle', r.idx + '. ' + (r.name || '이름 없음') + ' · ' + (desk.hide(r.phone) || '번호 없음'));
   text('dnote', [r.profile, r.state, r.note, r.when].filter(Boolean).join(' · '));
   emoji.render($('dmsg'), r.body || '메시지가 없습니다.', r.custom);
   $('detail').showModal();
 }
 function drawRows() {
+  desk.groups();
   show('reason', filter === 'issues');
   const oldReason = $('reason').value;
   const reasons = [...new Set(model.rows.filter(isIssue).map((r) => r.state))];
@@ -353,7 +372,10 @@ function drawRows() {
       filtered = subset.filter(
         (r) =>
           (filter !== 'issues' || !$('reason').value || r.state === $('reason').value) &&
-          [r.name, r.phone, r.profile].some((v) => v.toLowerCase().replace(/[\s-]/g, '').includes(q)),
+          (!$('groupFilter').value || r.group === $('groupFilter').value) &&
+          [r.name, r.phone, r.profile, r.company, r.group, r.title].some((v) =>
+            v.toLowerCase().replace(/[\s-]/g, '').includes(q),
+          ),
       );
       text('listTitle', label + ' 명단');
     }
@@ -384,12 +406,13 @@ function drawRows() {
       cb.onchange = () => {
         if (cb.checked) chosen.add(r.idx);
         else chosen.delete(r.idx);
+        desk.remember();
         buttons();
       };
       sel.append(cb);
     } else sel.textContent = r.idx;
-    const name = node('td', r.name || '이름 없음');
-    name.append(node('small', r.phone || '번호 없음'));
+    const name = node('td', [r.company, r.name || '이름 없음', r.title].filter(Boolean).join(' '));
+    name.append(node('small', [desk.hide(r.phone) || '번호 없음', r.group].filter(Boolean).join(' · ')));
     const state = node('td');
     state.append(
       node(
@@ -412,12 +435,17 @@ function drawRows() {
       view = node('button', '보기', 'link');
     view.onclick = () => details(r);
     action.append(view);
-    tr.append(sel, name, node('td', r.profile || '—'), state, note, action);
+    const profile = node('td', r.profile || '—');
+    if (r.mismatch) profile.append(node('small', '표시 이름 확인', 'different'));
+    tr.append(sel, name, profile, state, note, action);
     root.append(tr);
   }
   $('items').replaceChildren(root);
   show('blank', !filtered.length);
-  show('only', !model.job && step === 2 && q.length > 0 && filtered.some(isReady));
+  show(
+    'only',
+    !model.job && step === 2 && (q.length > 0 || $('groupFilter').value) && filtered.some(isReady),
+  );
   show('copy', filter === 'issues' && filtered.some((r) => r.phone));
   buttons();
 }
@@ -443,7 +471,7 @@ function accountUI() {
       ? '휴대폰 텔레그램에서 설정 → 기기 → 데스크톱 기기 연결을 누르고 QR 코드를 스캔하세요.'
       : a === 'password'
         ? '2단계 인증이 켜져 있습니다. 비밀번호는 저장하지 않습니다.'
-        : '연결 중입니다. 잠시만 기다려 주세요.',
+        : (model.phase || '연결 준비') + ' 중입니다. 잠시만 기다려 주세요.',
   );
   if (model.qr) {
     const qr = JSON.stringify(model.qr);
@@ -467,6 +495,7 @@ function accountUI() {
     savedQr = '';
   }
   text('warning', model.warning || '');
+  if (model.warning) $('authdialog').scrollTop = 0;
   if (a === 'on' && authIntent && !model.warning) {
     authIntent = false;
     $('authdialog').close();
@@ -475,6 +504,10 @@ function accountUI() {
   if (a === 'off') authIntent = false;
 }
 function update(next, op) {
+  if (next.locked) {
+    desk.block(next);
+    return;
+  }
   const prev = model;
   model = { ...prev, ...next };
   if (prev.auth === 'on' && model.auth !== 'on') emoji.disconnect();
@@ -482,19 +515,17 @@ function update(next, op) {
   show('offline', false);
   if (next.rows) {
     if (op === 'preview' || op === 'clear') {
+      desk.setFile(next.file);
+      $('groupFilter').value = '';
       dirty = false;
       chosen.clear();
       finished = false;
       exported = false;
     }
-    const oldReady = new Set(prev.rows.filter(isReady).map((r) => r.idx));
-    chosen = new Set(
-      model.rows
-        .filter((r) => isReady(r) && (!oldReady.has(r.idx) || chosen.has(r.idx)))
-        .map((r) => r.idx),
-    );
+    desk.selection(prev);
     if (op === 'state' && prev.tag !== model.tag && 'text' in next && !dirty) {
       grid.set(next.text, next.custom);
+      desk.setFile(next.file);
       emoji.assign($('body'), next.body, emoji.rawPositions(next.body, next.custom?.[0]));
     }
     if (prev.rev === -1 && model.rows.length) {
@@ -512,6 +543,7 @@ function update(next, op) {
   if (
     prev.auth !== model.auth ||
     prev.warning !== model.warning ||
+    prev.phase !== model.phase ||
     next.qr ||
     op !== 'state' ||
     prev.saved !== model.saved
@@ -544,6 +576,9 @@ async function poll() {
     const id = ++lastPoll;
     try {
       const result = await api('state', { rev: model.rev, tag: model.tag });
+      if (result.locked) {
+        desk.block(result);
+      }
       if (!closed && id === lastPoll) update(result, 'state');
     } catch (e) {
       if (!closed && id === lastPoll) {
@@ -628,6 +663,7 @@ $('empty').onclick = $('restart').onclick = async () => {
   if (await act('clear', { tag: model.tag })) {
     grid.set([]);
     emoji.assign($('body'), '');
+    desk.setFile(null);
     draftIndex = 0;
     go(1);
     grid.focus(0, 0);
@@ -650,7 +686,7 @@ $('preview').onclick = async () => {
     ))
   )
     return;
-  if (await act('preview', { ...form(), tag: model.tag })) go(2);
+  if (await act('preview', { ...form(), attachment: desk.file(), tag: model.tag })) go(2);
 };
 $('load').onclick = () => $('file').click();
 async function importFile(file) {
@@ -663,7 +699,7 @@ async function importFile(file) {
     grid.data().length &&
     !(await ask(
       '기존 연락처를 바꿀까요?',
-      '새 파일의 첫 시트로 연락처를 교체합니다. 숨긴 행도 포함됩니다.',
+      '새 파일의 첫 시트로 연락처를 교체합니다. XLSX에 숨김으로 저장된 행은 제외합니다.',
       '불러오기',
     ))
   )
@@ -680,7 +716,12 @@ async function importFile(file) {
     grid.set(res.cells);
     draftIndex = 0;
     edit();
-    alertUser('파일을 불러왔습니다. 숨긴 행과 개별 문구도 확인하세요.');
+    alertUser(
+      res.cells.length +
+        '명 불러옴' +
+        (res.hidden ? ' · 숨김 ' + res.hidden + '행 제외' : '') +
+        ' · 명단과 개별 문구를 확인하세요.',
+    );
   } catch (e) {
     alertUser(e.message);
   } finally {
@@ -704,10 +745,12 @@ $('checkall').onchange = () => {
   for (const r of filtered.filter(isReady))
     if ($('checkall').checked) chosen.add(r.idx);
     else chosen.delete(r.idx);
+  desk.remember();
   drawRows();
 };
 $('only').onclick = () => {
   chosen = new Set(filtered.filter(isReady).map((r) => r.idx));
+  desk.remember();
   drawRows();
 };
 $('reason').onchange = () => {
@@ -778,25 +821,31 @@ $('send').onclick = () => {
     const article = node('article');
     const message = node('p');
     emoji.render(message, r.body, r.custom);
-    article.append(node('b', (r.name || '이름 없음') + ' · ' + r.phone + ' → ' + r.profile), message);
+    article.append(
+      node('b', (r.name || '이름 없음') + ' · ' + desk.hide(r.phone) + ' → ' + r.profile),
+      message,
+    );
     root.append(article);
   }
   $('names').replaceChildren(root);
   $('names').scrollTop = 0;
   $('consent').checked = false;
   $('confirm').disabled = true;
+  desk.approval(rows, other);
   $('approval').showModal();
 };
 $('consent').onchange = () => {
-  $('confirm').disabled = !$('consent').checked;
+  desk.consent();
 };
 $('confirm').onclick = () => {
-  if (pending && $('consent').checked && !dirty) {
+  if (pending && !$('confirm').disabled && $('consent').checked && !dirty) {
+    if (!desk.timing(pending)) return;
     $('approval').close();
     filter = 'all';
     page = 0;
     $('search').value = '';
     $('sheet').scrollTop = 0;
+    $('groupFilter').value = '';
     act('send', pending);
     pending = null;
   }
@@ -892,6 +941,4 @@ $('quit').onclick = async () => {
     alertUser(e.message);
   }
 };
-go(1);
-poll();
-updateCenter();
+desk.start();

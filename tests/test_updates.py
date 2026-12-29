@@ -27,7 +27,7 @@ ASSET = dict(
     id=37,
     state="uploaded",
 )
-RELEASE = dict(draft=False, prerelease=False, tag_name="v1.10.0", assets=[ASSET])
+RELEASE = dict(draft=False, prerelease=False, tag_name="v2.10.0", assets=[ASSET])
 CONFIRM = dict(confirm=True, version=RELEASE["tag_name"], tag="")
 
 
@@ -43,7 +43,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         self.updater.disabled_file = Path(d.name) / "settings" / "updates.off"
 
     def test_stable_version_order(self):
-        self.assertGreater(u.version("v1.10.0"), u.version("v1.9.9"))
+        self.assertGreater(u.version("v2.10.0"), u.version("v2.9.9"))
         self.assertIsNone(u.release({**RELEASE, "tag_name": u.VERSION}))
         self.assertIsNone(u.release({**RELEASE, "tag_name": "v1.0.0"}))
         for wrong in (
@@ -126,7 +126,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         with patch.object(u, "get", side_effect=[json.dumps(RELEASE), IMAGE]) as get:
             info = await self.updater.command("update_check", {})
             self.assertEqual(info["available"], RELEASE["tag_name"])
-            for fields in ({"confirm": False}, {"version": "v1.9.9"}):
+            for fields in ({"confirm": False}, {"version": "v2.9.9"}):
                 with self.assertRaises(Notice):
                     await self.updater.command("update_install", {**CONFIRM, **fields})
             self.assertEqual(get.call_count, 1)

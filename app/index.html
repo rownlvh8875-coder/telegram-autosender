@@ -9,6 +9,8 @@
     <script src="/emojis.js" defer></script>
     <script src="/grid.js" defer></script>
     <script src="/updates.js" defer></script>
+    <link rel="stylesheet" href="/desk.css" />
+    <script src="/desk.js" defer></script>
     <script src="/ui.js" defer></script>
   </head>
   <body>
@@ -20,7 +22,7 @@
             <path d="M6 18 31 8 22 30l-5-8z" fill="#fff" />
             <path d="m17 22 14-14-18 12 2 8Z" fill="#a7d7ff" />
             <path d="m15 28 2-6 3 4z" fill="#83b3fa" /></svg
-          >한 명씩
+          >한 명씩 <small class="vmark">2.0</small>
         </div>
         <nav aria-label="작업 단계">
           <button id="step1"><b>1</b>메시지 작성</button><i data-icon="next"></i
@@ -33,6 +35,9 @@
           </button>
           <button id="account" class="outline">
             <i data-icon="user"></i><span id="who">계정 연결</span>
+          </button>
+          <button id="settings" class="icon" title="보안 및 화면 설정" aria-label="보안 및 화면 설정">
+            <i data-icon="settings"></i>
           </button>
           <button id="help" class="icon" title="사용 방법" aria-label="사용 방법">
             <i data-icon="help"></i></button
@@ -85,6 +90,10 @@
           </g>
         </svg>
         <div class="group">
+          <button id="lockNow" class="quiet" hidden><i data-icon="lock"></i>잠금</button>
+          <button id="theme" class="quiet" title="화면 모드 전환" aria-label="화면 모드 전환">
+            <i data-icon="moon"></i>
+          </button>
           <button id="empty" class="quiet"><i data-icon="reset"></i>초기화</button>
           <button id="save" class="outline" hidden><i data-icon="download"></i>결과 엑셀 저장</button>
         </div>
@@ -99,6 +108,7 @@
               <h2><i data-icon="users"></i>받는 사람<small class="counter" id="rcount">0명</small></h2>
               <div class="group inputTools">
                 <button class="link" id="formatHelp">입력 예시<i data-icon="next"></i></button>
+                <button id="book" class="outline"><i data-icon="book"></i>주소록</button>
                 <button class="outline" id="paste"><i data-icon="clipboard"></i>붙여넣기</button>
                 <button id="load" class="excel"><i data-icon="excel"></i>엑셀 불러오기</button>
                 <input type="file" id="file" accept=".txt,.csv,.tsv,.xlsx" hidden />
@@ -113,7 +123,13 @@
                         <th scope="col">순번</th>
                         <th scope="col">이름</th>
                         <th scope="col">전화번호 <b aria-label="필수">*</b></th>
-                        <th scope="col">개별 문구 <span>선택</span></th>
+                        <th scope="col">개별 문구</th>
+                        <th scope="col">회사명</th>
+                        <th scope="col">직급</th>
+                        <th scope="col">그룹</th>
+                        <th scope="col" title="자동은 이모티콘만 있으면 추가, 글이 있으면 대체합니다.">
+                          방식
+                        </th>
                         <th scope="col">상태</th>
                         <th scope="col" aria-label="삭제"></th>
                       </tr>
@@ -144,9 +160,18 @@
           <section class="card editor writer">
             <div class="row writeHead">
               <h2><i data-icon="message"></i><label for="body">공통 메시지</label></h2>
-              <button class="quiet" id="presets">
-                <i data-icon="book"></i>문구 불러오기<i data-icon="down"></i>
-              </button>
+              <div class="group writeActions">
+                <button class="quiet" id="attach"><i data-icon="clip"></i>파일 첨부</button>
+                <input
+                  id="mediaFile"
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.pdf,.xlsx,.docx,.pptx,.txt,.csv"
+                  hidden
+                />
+                <button class="quiet" id="presets">
+                  <i data-icon="book"></i>문구함<i data-icon="down"></i>
+                </button>
+              </div>
             </div>
             <div class="field">
               <textarea
@@ -156,9 +181,18 @@
                 autocomplete="off"
                 spellcheck="false"
               ></textarea>
+              <div id="fileStrip" hidden>
+                <i data-icon="clip"></i><span id="fileSummary"></span
+                ><button id="detach" class="icon" aria-label="첨부 취소">
+                  <i data-icon="close"></i>
+                </button>
+              </div>
               <div class="row fieldbar">
                 <div class="insertTools">
-                  <button id="insert" class="token"><span>{ }</span> 이름 삽입</button>
+                  <button id="insert" class="token">{이름}</button>
+                  <button id="company" class="token">{회사명}</button>
+                  <button id="jobTitle" class="token">{직급}</button>
+                  <button id="team" class="token">{그룹}</button>
                   <button id="emoticons" class="token" aria-haspopup="dialog">
                     <i data-icon="smile"></i>이모티콘
                   </button>
@@ -169,7 +203,9 @@
             </div>
             <div class="helper">
               <i data-icon="info"></i
-              ><span id="editorHint">개별 문구가 있는 행에는 해당 문구만 전송됩니다.</span>
+              ><span id="editorHint"
+                >자동 방식은 이모티콘만 넣으면 공통 문구에 추가하고, 글을 쓰면 대체합니다.</span
+              >
             </div>
           </section>
         </div>
@@ -260,6 +296,7 @@
               </div>
             </div>
           </div>
+          <div id="previewMeta" hidden></div>
           <p id="draftNote" class="center" role="status">
             다음 단계에서 명단을 확인한 후 전송할 수 있습니다.
           </p>
@@ -272,6 +309,7 @@
           <div class="row toolbar">
             <h2 id="listTitle">전체 명단</h2>
             <div class="group">
+              <select id="groupFilter" aria-label="그룹으로 필터" hidden></select>
               <button id="only" class="link" hidden>검색된 사람만 선택</button
               ><select id="reason" aria-label="확인 사유 선택" hidden></select
               ><button id="copy" class="quiet" hidden><i data-icon="copy"></i>번호 복사</button
@@ -323,6 +361,7 @@
             <div class="row bottom">
               <div>
                 <div id="progress" role="status"></div>
+                <div id="reviewNote"></div>
                 <span id="selected"></span>
               </div>
               <div class="group">
@@ -330,6 +369,7 @@
                 <button id="lookup" class="primary">
                   <i data-icon="search"></i><span id="lookupLabel">전화번호 조회</span>
                 </button>
+                <button id="testSend" class="outline" hidden><i data-icon="user"></i>나에게 시험</button>
                 <button id="send" class="primary" hidden>
                   <i data-icon="send"></i><span id="sendLabel"></span>
                 </button>
@@ -347,8 +387,8 @@
         </p>
       </section>
       <footer class="row">
-        <span><i data-icon="shield"></i>연락처와 작성 내용은 이 PC에 자동 저장되지 않습니다.</span
-        ><span>한 명씩 &nbsp; v1.4.0</span>
+        <span><i data-icon="shield"></i>연락처와 문구는 직접 저장할 때만 보관합니다.</span
+        ><span>한 명씩 &nbsp; v2.0.0</span>
       </footer>
     </main>
 
@@ -436,7 +476,7 @@
         </button>
       </div>
       <div class="releasePanel">
-        <span id="versionText">현재 버전 v1.4.0</span>
+        <span id="versionText">현재 버전 v2.0.0</span>
         <strong id="updateStatus" role="status">GitHub 최신 릴리스를 확인하세요.</strong>
         <a
           href="https://github.com/rownlvh8875-coder/telegram-autosender/releases/latest"
@@ -465,6 +505,16 @@
         <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
       </div>
       <p>문구를 선택하고 날짜와 장소를 수정하세요.</p>
+      <div class="libraryBar">
+        <input
+          id="templateName"
+          placeholder="저장할 문구 이름"
+          aria-label="문구 이름"
+          maxlength="52"
+        /><button class="outline" id="saveTemplate">현재 문구 저장</button>
+      </div>
+      <p class="fine">저장할 때 커스텀 이모티콘은 기본 이모지로 바뀝니다.</p>
+      <div id="myTemplates" class="savedList"></div>
       <div id="samples"></div>
     </dialog>
     <dialog id="formatDialog">
@@ -483,11 +533,11 @@
         <div><span>이바다</span><span>010-XXXX-0022</span><span>오후에 뵙겠습니다.</span></div>
       </div>
       <p>
-        개별 문구가 있으면 해당 내용만 보냅니다. 빈칸에는 공통 메시지를 적용합니다. 이름이 없으면
-        {이름}을 지워 주세요.
+        위 세 열 뒤에 회사명, 직급, 그룹, 방식(자동·추가·대체)을 넣을 수 있습니다. 첫 행에 열 제목을 쓰면
+        순서에 맞춰 가져옵니다. 빈 항목에 해당하는 치환 표시는 본문에서 지워 주세요.
       </p>
       <p>
-        엑셀의 숨김 행도 읽습니다. 필터를 사용했다면 필요한 행만 복사하세요. 파일은 XLSX, CSV, TSV, TXT
+        XLSX에서 숨긴 행은 건너뜁니다. 붙여넣기는 표시된 행만 복사하세요. 파일은 XLSX, CSV, TSV, TXT
         형식으로 최대 5MB까지 지원합니다.
       </p>
       <button class="primary wide" data-close>확인</button>
@@ -499,6 +549,96 @@
         <button id="noBtn" data-close class="outline">취소</button
         ><button id="yesBtn" class="primary">확인</button>
       </div>
+    </dialog>
+    <dialog id="address">
+      <div class="row">
+        <h2><i data-icon="book"></i> 내 주소록</h2>
+        <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
+      </div>
+      <p>
+        현재 표를 새 명단으로 저장하거나, 저장한 명단에서 원하는 그룹만 불러오세요. 개별 문구는 저장하지
+        않습니다.
+      </p>
+      <div class="libraryBar">
+        <input id="listName" maxlength="52" placeholder="명단 이름 입력" aria-label="명단 이름" /><button
+          class="primary"
+          id="saveList"
+        >
+          현재 명단 저장
+        </button>
+      </div>
+      <p class="fine">그룹이 비어 있는 행은 저장할 때 명단 이름을 그룹으로 사용합니다.</p>
+      <div id="myGroups" class="savedList"></div>
+      <div id="listChoice" hidden>
+        <label>불러올 그룹<select id="selectTeam"></select></label>
+        <button class="primary wide" id="loadTeam">선택한 명단 불러오기</button>
+      </div>
+    </dialog>
+    <dialog id="protect">
+      <div class="row">
+        <h2><i data-icon="shield"></i>보안 및 화면 설정</h2>
+        <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
+      </div>
+      <p id="storageHint" class="tipBox"></p>
+      <div class="settingsGrid">
+        <label class="agree"><input type="checkbox" id="maskNumbers" />전화번호 가운데 숨기기</label>
+        <label class="agree"><input type="checkbox" id="useDark" />다크 모드</label>
+      </div>
+      <p class="fine">표에서 번호를 편집하거나 복사하고 결과를 내보낼 때는 전체 번호가 사용됩니다.</p>
+      <label
+        >중복 전송 방지 기록 보관<select id="keepDays">
+          <option value="0">현재 실행 중에만</option>
+          <option value="1">1일</option>
+          <option value="7">7일</option>
+          <option value="30">30일</option>
+        </select></label
+      >
+      <div class="row">
+        <small id="storedCount"></small><button class="link" id="eraseHistory">보관 기록 삭제</button>
+      </div>
+      <label class="agree"><input id="setPw" type="checkbox" />시작할 때 비밀번호로 잠금</label>
+      <div id="pwOptions">
+        <label id="oldWrap"
+          >현재 앱 비밀번호<input id="oldPw" type="password" autocomplete="off" maxlength="256"
+        /></label>
+        <label id="newWrap"
+          >새 앱 비밀번호<input
+            id="newPw"
+            type="password"
+            autocomplete="new-password"
+            maxlength="256"
+            placeholder="8자 이상 · 변경하지 않으면 비워두세요"
+        /></label>
+        <label id="repeatWrap"
+          >비밀번호 재입력<input
+            id="repeatPw"
+            type="password"
+            autocomplete="new-password"
+            maxlength="256"
+        /></label>
+        <label id="idleWrap"
+          >미사용 시 자동 잠금<select id="idleMins">
+            <option value="1">1분</option>
+            <option value="5">5분</option>
+            <option value="10">10분</option>
+            <option value="30">30분</option>
+          </select></label
+        >
+        <p class="fine">
+          앱 잠금은 화면과 로컬 요청을 제한합니다. 비밀번호 복구는 지원하지 않습니다. 잠가도 이미 승인한
+          전송과 예약은 계속됩니다.
+        </p>
+      </div>
+      <p class="lineError" role="alert" id="prefError"></p>
+      <button id="savePrefs" class="primary wide">설정 저장</button>
+    </dialog>
+    <dialog id="locked">
+      <div class="lockBadge"><i data-icon="lock"></i></div>
+      <h2>한 명씩 · 화면 잠금</h2>
+      <p>프로그램에 설정한 앱 비밀번호를 입력하세요.</p>
+      <input id="unlockPw" type="password" aria-label="앱 비밀번호" autocomplete="off" maxlength="256" />
+      <p id="lockError" class="lineError" role="alert"></p>
+      <button id="unlock" class="primary wide">잠금 해제</button>
     </dialog>
     <dialog id="detail">
       <div class="row">
@@ -512,7 +652,22 @@
     <dialog id="approval">
       <h2 id="count"></h2>
       <p id="from"></p>
+      <div id="approvalFile" hidden></div>
       <div id="names"></div>
+      <div class="sendTiming">
+        <label class="agree"
+          ><input type="checkbox" id="scheduleOn" />예약 전송 <small>한국 시간</small></label
+        >
+        <input type="datetime-local" id="scheduleAt" aria-label="한국 시간 예약 시각" hidden />
+      </div>
+      <p id="scheduleNote" class="fine"></p>
+      <label class="agree" id="outsideWarning" hidden
+        ><input type="checkbox" id="acceptOutside" /><span id="outsideCount"></span
+      ></label>
+      <label class="agree" id="nameWarning" hidden
+        ><input type="checkbox" id="acceptNames" /><span id="nameCount"></span
+      ></label>
+      <p id="approvalError" class="lineError" role="alert"></p>
       <label class="agree"
         ><input type="checkbox" id="consent" />모두 제 연락을 기다리는 분이며, 대상과 문구를
         확인했습니다.</label
@@ -527,6 +682,7 @@
         <h2>내 텔레그램 연결</h2>
         <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
       </div>
+      <p id="warning" role="alert"></p>
       <div id="intro">
         <p class="authLead">
           본인의 텔레그램 계정으로 개별 메시지를 보냅니다. 이미 API 정보를 발급받았다면 <b>3단계</b>부터
@@ -627,7 +783,6 @@
         <button data-close class="primary wide">계속하기</button
         ><button id="logout" class="outline wide">로그아웃 및 저장 정보 삭제</button>
       </div>
-      <p id="warning" role="alert"></p>
     </dialog>
     <dialog id="guide">
       <div class="row">
@@ -639,15 +794,15 @@
           <b>받는 사람</b>
           <p>
             표의 전화번호 칸에 직접 입력하거나 엑셀 범위를 붙여넣으세요. 엑셀 첫 시트의 A열은 이름, B열은
-            전화번호, 선택 사항인 C열은 개별 문구입니다. 필터로 숨긴 행도 읽으므로 필요한 행만 복사해도
-            됩니다.
+            전화번호, 선택 사항인 C열은 개별 문구입니다. 숨긴 행은 건너뜁니다. 제목으로 열을 지정할 수
+            있습니다.
           </p>
         </li>
         <li>
           <b>메시지</b>
           <p>
-            공통 문구의 {이름}을 각 행의 이름으로 바꿉니다. C열이 채워진 행은 해당 문구만 사용합니다.
-            대상 확인 화면의 ‘보기’에서 실제 내용을 확인하세요.
+            공통 및 개별 문구의 {이름}, {회사명}, {직급}, {그룹}을 행별로 바꿉니다. 개별 문구 방식은 추가
+            또는 대체를 고를 수 있습니다. 대상 확인 화면의 ‘보기’에서 실제 내용을 확인하세요.
           </p>
         </li>
         <li>
@@ -661,9 +816,9 @@
         <li>
           <b>조회와 전송</b>
           <p>
-            본인 계정 연결 후 ‘전화번호 조회’를 누르세요. 조회에 성공한 대상은 기본 선택됩니다. 유효한
-            번호를 텔레그램에 보내 한 건씩 확인하며 주소록에는 추가하지 않습니다. 표시 이름과 실제 대상을
-            대조하세요. 최종 확인 버튼을 누르면 선택한 사람에게 순서대로 전송합니다.
+            본인 계정 연결 후 ‘전화번호 조회’를 누르세요. 표시 이름이 다르면 기본 선택을 해제합니다.
+            유효한 번호를 텔레그램에 보내 한 건씩 확인하며 주소록에는 추가하지 않습니다. 표시 이름과 실제
+            대상을 대조하세요. 최종 확인 버튼을 누르면 선택한 사람에게 순서대로 전송합니다.
           </p>
         </li>
         <li>
