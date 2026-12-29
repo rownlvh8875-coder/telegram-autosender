@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>한 명씩 · 텔레그램 개별 전송</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/ui.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell bar">
+        <div class="brand">
+          <svg viewBox="0 0 38 38" aria-hidden="true">
+            <rect width="38" height="38" rx="12" fill="#1965e6" />
+            <path d="M6 18 31 8 22 30l-5-8z" fill="#fff" />
+            <path d="m17 22 14-14-18 12 2 8Z" fill="#a7d7ff" />
+            <path d="m15 28 2-6 3 4z" fill="#83b3fa" /></svg
+          >한 명씩
+        </div>
+        <nav aria-label="작업 단계">
+          <button id="step1"><b>1</b>메시지 작성</button><i data-icon="next"></i
+          ><button id="step2" disabled><b>2</b>대상 확인</button><i data-icon="next"></i
+          ><button id="step3" disabled><b>3</b>전송 결과</button>
+        </nav>
+        <div class="tools">
+          <button id="account" class="outline">
+            <i data-icon="user"></i><span id="who">계정 연결</span>
+          </button>
+          <button id="help" class="icon" title="사용 방법" aria-label="사용 방법">
+            <i data-icon="help"></i></button
+          ><button id="quit" class="icon" aria-label="프로그램 종료" title="프로그램 종료">
+            <i data-icon="power"></i>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <div class="heading row">
+        <div>
+          <h1 id="title">메시지 작성</h1>
+          <p id="sub">한 번 작성한 메시지를 각 사람의 텔레그램 대화방으로 보냅니다.</p>
+        </div>
+        <div class="group">
+          <button id="empty" class="quiet"><i data-icon="reset"></i>초기화</button
+          ><button id="save" class="outline" hidden><i data-icon="download"></i>결과 엑셀 저장</button>
+        </div>
+      </div>
+      <div id="offline" hidden role="alert">
+        실행 창과의 연결이 끊겼습니다. 재전송 전에 반드시 텔레그램 대화방을 확인하세요.
+      </div>
+      <div id="compose" class="columns">
+        <section class="card editor">
+          <div class="row">
+            <h2>
+              <i data-icon="users"></i><label for="list">받는 사람</label
+              ><small class="counter" id="rcount">0명</small>
+            </h2>
+            <button id="load" class="excel"><i data-icon="excel"></i>엑셀 불러오기</button
+            ><input type="file" id="file" accept=".txt,.csv,.tsv,.xlsx" hidden />
+          </div>
+          <div id="dropzone">
+            <textarea
+              id="list"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="전화번호를 한 줄에 하나씩 입력하거나&#10;엑셀에서 이름과 전화번호를 복사해 붙여넣으세요."
+            ></textarea>
+            <div class="row fieldbar">
+              <span id="format"><i data-icon="upload"></i>파일을 여기에 끌어다 놓으세요</span
+              ><button id="formatHelp" class="link">입력 예시<i data-icon="next"></i></button>
+            </div>
+          </div>
+          <div class="row writeHead">
+            <h2><i data-icon="message"></i><label for="body">메시지</label></h2>
+            <button class="quiet" id="presets">
+              <i data-icon="book"></i>문구 불러오기<i data-icon="down"></i>
+            </button>
+          </div>
+          <div class="field">
+            <textarea
+              id="body"
+              placeholder="전송할 메시지를 입력하세요."
+              aria-label="메시지 내용"
+              autocomplete="off"
+              spellcheck="false"
+            ></textarea>
+            <div class="row fieldbar">
+              <button id="insert" class="token"><span>{ }</span> 이름 삽입</button
+              ><span><b id="chars">0</b> / 4,096</span>
+            </div>
+          </div>
+          <div class="helper">
+            <i data-icon="info"></i
+            ><span id="editorHint">이름을 삽입하면 각 사람의 이름으로 바꿔 보냅니다.</span>
+          </div>
+        </section>
+        <aside class="card monitor">
+          <div class="row">
+            <h2><i data-icon="eye"></i>미리보기</h2>
+            <div class="pager">
+              <button class="icon" id="prev" aria-label="이전 사람"><i data-icon="back"></i></button
+              ><span id="index">0 / 0</span
+              ><button class="icon" id="next" aria-label="다음 사람"><i data-icon="next"></i></button>
+            </div>
+          </div>
+          <div class="phone">
+            <div class="profile">
+              <div class="avatar" id="avatar"><i data-icon="user"></i></div>
+              <div>
+                <strong id="recipient">받는 사람</strong>
+                <p id="rphone">개인 대화</p>
+              </div>
+              <span class="private"><i data-icon="lock"></i>1:1</span>
+            </div>
+            <div id="conversation">
+              <div id="sky">
+                <svg class="flight" viewBox="0 0 260 142" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="wing" x2=".8" y2=".6">
+                      <stop stop-color="#77c9ff" />
+                      <stop offset="1" stop-color="#2674ed" />
+                    </linearGradient>
+                    <linearGradient id="wing2" x1=".8" y1="0" x2=".2" y2="1">
+                      <stop stop-color="#579dff" />
+                      <stop offset="1" stop-color="#1154de" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M18 113c28-22 75-4 66 11-7 12-32-12 24-46"
+                    fill="none"
+                    stroke="#6ea2f4"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-dasharray="4 7"
+                  />
+                  <path
+                    fill="#fff"
+                    opacity=".87"
+                    d="M23 68h46a7 7 0 0 0-9-9 13 13 0 0 0-25-2 10 10 0 0 0-12 11M183 104h58a10 10 0 0 0-13-11 16 16 0 0 0-30 0 13 13 0 0 0-15 11"
+                  />
+                  <g transform="rotate(5 143 67)">
+                    <path fill="url(#wing)" d="m75 63 122-50-85 64Z" />
+                    <path fill="#1742a4" d="m112 77 85-64-68 71-9 25Z" />
+                    <path fill="#84c5ff" d="m120 109 9-25 19 10Z" />
+                    <path fill="url(#wing2)" d="m129 84 68-71-31 96Z" />
+                    <path fill="#bce4ff" d="M75 63 197 13 82 64Z" />
+                  </g>
+                  <g fill="#8db8f4">
+                    <path
+                      d="M80 16q0 9 9 9-9 0-9 9 0-9-9-9 9 0 9-9M219 47q0 7 7 7-7 0-7 7 0-7-7-7 7 0 7-7"
+                    />
+                    <circle cx="107" cy="17" r="2" />
+                    <circle cx="59" cy="87" r="2.5" />
+                    <circle cx="206" cy="121" r="2.5" />
+                  </g>
+                </svg>
+                <strong>여기에 메시지가 표시됩니다</strong>
+                <p>작성하면서 사람별 문구를 확인해 보세요.</p>
+              </div>
+              <div id="messageView" hidden>
+                <span class="today">오늘</span>
+                <div class="outgoing">
+                  <div id="bubble" dir="auto"></div>
+                  <small id="time"></small>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p id="draftNote" class="center" role="status">
+            명단 확인 단계에서는 메시지를 보내지 않습니다.
+          </p>
+          <button class="primary wide" id="preview">명단 확인하기<i data-icon="arrow"></i></button>
+        </aside>
+      </div>
+      <section id="review" hidden>
+        <div id="counts" aria-label="상태별 명단"></div>
+        <div class="card results">
+          <div class="row toolbar">
+            <h2 id="listTitle">전체 명단</h2>
+            <div class="group">
+              <button id="only" class="link" hidden>검색된 사람만 선택</button
+              ><select id="reason" aria-label="확인 사유 선택" hidden></select
+              ><button id="copy" class="quiet" hidden><i data-icon="copy"></i>번호 복사</button
+              ><label class="search"
+                ><i data-icon="search"></i
+                ><input
+                  id="search"
+                  type="search"
+                  placeholder="이름 또는 전화번호 검색"
+                  aria-label="이름 또는 전화번호 검색"
+              /></label>
+            </div>
+          </div>
+          <div id="sheet">
+            <table>
+              <thead>
+                <tr>
+                  <th>
+                    <input
+                      aria-label="현재 목록의 전송 가능 대상 전체 선택"
+                      type="checkbox"
+                      id="checkall"
+                    /><span id="no" hidden>순번</span>
+                  </th>
+                  <th>이름 / 전화번호</th>
+                  <th>텔레그램 이름</th>
+                  <th>처리 상태</th>
+                  <th>내용 및 사유</th>
+                  <th>상세</th>
+                </tr>
+              </thead>
+              <tbody id="items"></tbody>
+            </table>
+            <div id="blank" hidden>해당하는 연락처가 없습니다.</div>
+          </div>
+          <div class="row below">
+            <span id="summary"></span>
+            <div class="pager">
+              <button class="icon" id="pageBack" aria-label="이전 페이지">
+                <i data-icon="back"></i></button
+              ><span id="pages"></span
+              ><button class="icon" id="pageNext" aria-label="다음 페이지">
+                <i data-icon="next"></i>
+              </button>
+            </div>
+          </div>
+          <div class="progressbox">
+            <progress id="meter" max="100" value="0" hidden></progress>
+            <div class="row bottom">
+              <div>
+                <div id="progress" role="status"></div>
+                <span id="selected"></span>
+              </div>
+              <div class="group">
+                <button id="edit" class="outline"><i data-icon="back"></i>작성 화면</button>
+                <button id="lookup" class="primary">
+                  <i data-icon="search"></i><span id="lookupLabel">전화번호 조회</span>
+                </button>
+                <button id="send" class="primary" hidden>
+                  <i data-icon="send"></i><span id="sendLabel"></span>
+                </button>
+                <button id="stop" class="danger" hidden><i data-icon="stop"></i>진행 중지</button>
+                <button id="restart" class="primary" hidden>
+                  <i data-icon="edit"></i>새 메시지 작성
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="helper">
+          <i data-icon="info"></i>조회 불가는 미가입 또는 전화번호 검색 제한 등을 뜻합니다. 전송 완료는
+          서버가 메시지를 접수한 상태입니다.
+        </p>
+      </section>
+      <footer class="row">
+        <span><i data-icon="shield"></i>연락처와 작성 내용은 이 PC에 자동 저장되지 않습니다.</span
+        ><span>한 명씩 &nbsp; v1.1</span>
+      </footer>
+    </main>
+
+    <dialog id="templates">
+      <div class="row">
+        <h2>문구 불러오기</h2>
+        <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
+      </div>
+      <p>문구를 선택하고 날짜와 장소를 수정하세요.</p>
+      <div id="samples"></div>
+    </dialog>
+    <dialog id="formatDialog">
+      <div class="row">
+        <h2>연락처 입력 예시</h2>
+        <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
+      </div>
+      <p>
+        번호만 한 줄씩 입력하거나, 아래 순서대로 엑셀 첫 시트에 작성하세요. 이름과 번호만 붙여넣어도
+        됩니다.
+      </p>
+      <div class="example">
+        <div><b>이름</b><b>전화번호</b><b>개별 문구 (선택)</b></div>
+        <div><span>김하늘</span><span>010-XXXX-0011</span><span></span></div>
+        <div><span>이바다</span><span>010-XXXX-0022</span><span>오후에 뵙겠습니다.</span></div>
+      </div>
+      <p>
+        개별 문구가 있으면 해당 내용만 보냅니다. 빈칸에는 공통 메시지를 적용합니다. 이름이 없으면
+        {이름}을 지워 주세요.
+      </p>
+      <p>
+        엑셀의 숨김 행도 읽습니다. 필터를 사용했다면 필요한 행만 복사하세요. 파일은 XLSX, CSV, TSV, TXT
+        형식으로 최대 5MB까지 지원합니다.
+      </p>
+      <button class="primary wide" data-close>확인</button>
+    </dialog>
+    <dialog id="ask">
+      <h2 id="askTitle"></h2>
+      <p id="askText"></p>
+      <div class="actions">
+        <button id="noBtn" data-close class="outline">취소</button
+        ><button id="yesBtn" class="primary">확인</button>
+      </div>
+    </dialog>
+    <dialog id="detail">
+      <div class="row">
+        <h2 id="dtitle"></h2>
+        <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
+      </div>
+      <p id="dnote"></p>
+      <div class="bubble" id="dmsg" dir="auto"></div>
+      <button data-close class="outline wide">닫기</button>
+    </dialog>
+    <dialog id="approval">
+      <h2 id="count"></h2>
+      <p id="from"></p>
+      <div id="names"></div>
+      <label class="agree"
+        ><input type="checkbox" id="consent" />모두 제 연락을 기다리는 분이며, 대상과 문구를
+        확인했습니다.</label
+      >
+      <div class="actions">
+        <button data-close class="outline">취소</button
+        ><button class="primary" id="confirm" disabled>개별 전송 시작</button>
+      </div>
+    </dialog>
+    <dialog id="authdialog">
+      <div class="row">
+        <h2>내 텔레그램 연결</h2>
+        <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
+      </div>
+      <div id="intro">
+        <p>
+          본인 계정으로 보내는 비공식 프로그램입니다. 처음에는
+          <a href="https://my.telegram.org/apps" target="_blank" rel="noreferrer"
+            >텔레그램 API 발급 페이지 ↗</a
+          >에서 본인 앱을 등록하고 아래 두 값을 입력하세요.
+        </p>
+        <label
+          >API ID<input id="apiid" type="text" inputmode="numeric" autocomplete="off" placeholder="숫자"
+        /></label>
+        <label
+          >API Hash<input id="apihash" type="password" autocomplete="off" placeholder="영문·숫자 32자리"
+        /></label>
+        <label class="agree"
+          ><input id="remember" type="checkbox" />내 Windows 계정에 로그인 정보 저장</label
+        >
+        <p class="fine">
+          개인 PC에서만 사용하세요. 저장하면 같은 Windows 사용자가 내 계정으로 보낼 수 있습니다.
+        </p>
+        <button id="qrstart" class="primary wide">QR 코드로 연결</button>
+      </div>
+      <div id="resume" hidden>
+        <p>이 PC에 저장된 계정을 연결합니다. 계정을 바꾸려면 기존 저장 정보를 먼저 삭제하세요.</p>
+        <button id="connect" class="primary wide">저장한 계정 연결</button
+        ><button id="forget" class="outline wide">저장 정보 삭제</button>
+      </div>
+      <div id="waiting" hidden>
+        <p id="waitmsg">연결 중입니다.</p>
+        <canvas id="qr" hidden></canvas>
+        <div id="twofa" hidden>
+          <label>2단계 인증 비밀번호<input type="password" autocomplete="off" id="pw" /></label
+          ><button id="password" class="primary wide">인증</button>
+        </div>
+        <button id="cancel" class="outline wide">연결 취소</button>
+      </div>
+      <div id="online" hidden>
+        <p id="identity"></p>
+        <button data-close class="primary wide">계속하기</button
+        ><button id="logout" class="outline wide">로그아웃 및 저장 정보 삭제</button>
+      </div>
+      <p id="warning" role="alert"></p>
+    </dialog>
+    <dialog id="guide">
+      <div class="row">
+        <h2>사용 방법</h2>
+        <button data-close class="icon" aria-label="닫기"><i data-icon="close"></i></button>
+      </div>
+      <ol>
+        <li>
+          <b>받는 사람</b>
+          <p>
+            010 번호만 입력하거나, 이름과 번호를 탭 또는 쉼표로 구분하세요. 엑셀 첫 시트의 A열은 이름,
+            B열은 전화번호, 선택 사항인 C열은 개별 문구입니다. 필터로 숨긴 행도 읽으므로 필요한 행만
+            복사해도 됩니다.
+          </p>
+        </li>
+        <li>
+          <b>메시지</b>
+          <p>
+            공통 문구의 {이름}을 각 행의 이름으로 바꿉니다. C열이 채워진 행은 해당 문구만 사용합니다.
+            대상 확인 화면의 ‘보기’에서 실제 내용을 확인하세요.
+          </p>
+        </li>
+        <li>
+          <b>조회와 전송</b>
+          <p>
+            본인 계정 연결 후 ‘전화번호 조회’를 누르세요. 조회에 성공한 대상은 기본 선택됩니다. 유효한
+            번호를 텔레그램에 보내 한 건씩 확인하며 주소록에는 추가하지 않습니다. 표시 이름과 실제 대상을
+            대조하세요. 최종 확인 버튼을 누르면 선택한 사람에게 순서대로 전송합니다.
+          </p>
+        </li>
+        <li>
+          <b>결과 저장</b>
+          <p>
+            엑셀에 ‘확인 필요’와 ‘전체 결과’ 두 시트가 생깁니다. 확인 필요를 눌러 사유별로 번호를 복사할
+            수 있습니다. 결과 불명인 경우 재전송 전 대화방을 확인하세요. 결과는 종료 전에 저장하세요.
+          </p>
+        </li>
+      </ol>
+      <p>
+        연락을 기다리는 지인에게만 보내세요. 원치 않는 발송은 계정 제한을 받을 수 있습니다.
+        <a href="https://telegram.org/faq_spam" rel="noreferrer" target="_blank">텔레그램 안내 ↗</a>
+      </p>
+      <button data-close class="primary wide">확인</button>
+    </dialog>
+    <div id="toast" role="alert" hidden></div>
+  </body>
+</html>
