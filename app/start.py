@@ -13,12 +13,22 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from batch import Batch
-from contacts import Notice, draft_preview, from_file, report, require
+from contacts import (
+    Notice,
+    draft_preview,
+    from_file,
+    records_from_text,
+    report,
+    require,
+)
+from updater import Updater, sha
 
 HERE = Path(__file__).resolve().parent
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/grid.js": ("grid.js", "text/javascript; charset=utf-8"),
+    "/updates.js": ("updates.js", "text/javascript; charset=utf-8"),
     "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
 }
 logging.disable(logging.CRITICAL)
@@ -95,7 +105,7 @@ class Handler(BaseHTTPRequestHandler):
 class Local(ThreadingHTTPServer):
     allow_reuse_address = False
 
-    def __init__(self):
+    def __init__(self, exe=None):
         super().__init__(("127.0.0.1", 0), Handler)
         self.host = "127.0.0.1:" + str(self.server_port)
         self.token = secrets.token_urlsafe(32)
@@ -105,6 +115,8 @@ class Local(ThreadingHTTPServer):
         self.last = time.monotonic()
         self.quit = asyncio.Event()
         self.app = Batch()
+        self.updater = Updater(exe)
+        self.installing = False
         self.open_browser = True
         self.reopen = lambda: False
 
@@ -112,19 +124,46 @@ class Local(ThreadingHTTPServer):
         pass
 
     async def handle_api(self, p):
+        op = p.get("op")
+        if op in ("update_status", "update_check", "update_settings", "update_install"):
+            require(
+                not self.quit.is_set() and not self.installing,
+                "업데이트를 적용하고 있습니다.",
+            )
+            require(
+                op == "update_status" or not self.app.job,
+                "조회·전송이 끝난 후 업데이트하세요.",
+            )
+            if op != "update_install":
+                return await self.updater.command(op, p)
+            require(
+                self.app.account.auth in ("off", "on") and p.get("tag") == self.app.tag,
+                "작업 상태가 바뀌었습니다. 다시 확인하세요.",
+            )
+            self.installing = True
+            try:
+                result = await self.updater.command(op, p)
+                self.quit.set()
+                return result
+            finally:
+                self.installing = False
         async with self.lock:
+            require(
+                not self.installing or op == "state", "업데이트를 적용하고 있습니다."
+            )
             require(not self.quit.is_set(), "프로그램을 종료하는 중입니다.")
             self.last = time.monotonic()
-            op = p.get("op")
             if op == "draft":
                 return draft_preview(
                     p.get("text", ""), p.get("body", ""), int(p.get("index", 0))
                 )
+            if op == "paste":
+                return {"cells": records_from_text(p["text"])}
             if op == "import":
                 require(not self.app.job, "작업을 마친 후에 불러오세요.")
                 return {
-                    "text": from_file(
-                        base64.b64decode(p["data"], validate=True), p["ext"]
+                    "cells": records_from_text(
+                        from_file(base64.b64decode(p["data"], validate=True), p["ext"])
                     )
                 }
             if op == "report":
@@ -190,6 +229,7 @@ async def smoke_test():
     """Check the exact packaged runtime with synthetic data, on loopback only."""
     from http.client import HTTPConnection
     from io import BytesIO
+
     from openpyxl import load_workbook
 
     if os.name == "nt":
@@ -206,7 +246,7 @@ async def smoke_test():
     def visit():
         h = HTTPConnection(server.host, timeout=12)
         try:
-            for path in ("/", "/ui.js", "/style.css"):
+            for path in STATIC:
                 h.request("GET", path)
                 answer = h.getresponse()
                 if answer.status != 200 or len(answer.read()) < 100:
@@ -281,7 +321,7 @@ async def main():
     kernel.WaitForSingleObject.restype = wintypes.DWORD
     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     # A second double-click reopens the original page. No URL or token is persisted.
-    event = kernel.CreateEventW(None, False, False, "Local\\OneByOne_KR_Open_v12")
+    event = kernel.CreateEventW(None, False, False, "Local\\OneByOne_KR_Open_v13")
     existed = ctypes.get_last_error() == 183
     if not event:
         raise ctypes.WinError(ctypes.get_last_error())
@@ -290,12 +330,21 @@ async def main():
             if not kernel.SetEvent(event):
                 raise ctypes.WinError(ctypes.get_last_error())
             return 0
-        server = Local()
+        exe = (
+            Path(sys.argv[2])
+            if len(sys.argv) == 3 and sys.argv[1] == "--portable"
+            else None
+        )
+        server = Local(exe)
         server.reopen = lambda: kernel.WaitForSingleObject(event, 0) == 0
         await server.run()
-        return 0
     finally:
         kernel.CloseHandle(event)
+    if server.updater.relaunch:
+        if sha(exe.read_bytes()) != server.updater.relaunch:
+            raise RuntimeError("Updated executable changed")
+        os.startfile(str(exe))
+    return 0
 
 
 if __name__ == "__main__":

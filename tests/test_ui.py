@@ -1,6 +1,7 @@
 """Offline browser tests for the local app, including the packaged dependencies."""
 
 import io
+import json
 import os
 import re
 import subprocess
@@ -39,6 +40,124 @@ def server(auth):
     raise RuntimeError("Local test server did not start.")
 
 
+def grid_tests(p):
+    def field(label):
+        return p.get_by_label(label, exact=True)
+
+    def paste(label, text):
+        f = field(label)
+        f.focus()
+        f.evaluate(
+            """(element, value) => {
+          const dt=new DataTransfer();dt.setData('text/plain',value);
+          element.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
+        }""",
+            text,
+        )
+
+    assert p.locator("#contacts tr").count() == 5
+    p.click("#account")
+    expect(p.locator("#intro a").first).to_have_attribute(
+        "href", "https://my.telegram.org/apps"
+    )
+    expect(p.locator("#intro a").last).to_have_attribute(
+        "href", "https://core.telegram.org/api/obtaining_api_id"
+    )
+    p.click("#qrstart")
+    expect(p.locator("#warning")).to_contain_text("api_id")
+    p.fill("#apiid", "123")
+    p.click("#qrstart")
+    expect(p.locator("#warning")).to_contain_text("api_hash")
+    p.click("#authdialog button.icon")
+    p.click("#updates")
+    expect(p.locator("#versionText")).to_contain_text("v1.3.0")
+    expect(p.locator("#installUpdate")).to_be_hidden()
+    calls = []
+
+    def simulate_update(route):
+        msg = route.request.post_data_json
+        if msg["op"] not in ["update_check", "update_install"]:
+            return route.continue_()
+        calls.append(msg["op"])
+        if msg["op"] == "update_install":
+            assert msg["confirm"] is True and msg["version"] == "v9.9.9"
+            route.fulfill(
+                status=400,
+                content_type="application/json",
+                body=json.dumps({"error": "파일 검증에 실패했습니다."}),
+            )
+        else:
+            route.fulfill(
+                status=200,
+                content_type="application/json",
+                body=json.dumps(
+                    {
+                        "current": "v1.3.0",
+                        "available": "v9.9.9",
+                        "automatic": False,
+                        "portable": True,
+                    }
+                ),
+            )
+
+    p.route("**/api", simulate_update)
+    p.click("#checkUpdates")
+    expect(p.locator("#updateStatus")).to_contain_text("v9.9.9")
+    p.click("#installUpdate")
+    p.click("#noBtn")
+    assert calls == ["update_check"]
+    p.click("#installUpdate")
+    p.click("#yesBtn")
+    expect(p.locator("#updateStatus")).to_contain_text("검증에 실패")
+    assert calls == ["update_check", "update_install"]
+    p.unroute("**/api", simulate_update)
+    p.click("#closeUpdates")
+    field("1행 이름").fill("첫째")
+    p.keyboard.press("Tab")
+    expect(field("1행 전화번호")).to_be_focused()
+    field("1행 전화번호").fill("01000000000")
+    p.keyboard.press("Enter")
+    expect(field("2행 전화번호")).to_be_focused()
+    paste(
+        "2행 이름",
+        '이름\t전화번호\t개별 문구\r\n둘째\t01000000001\t"안녕, {이름}\n두 번째 줄"\r\n셋째\t01000000002\t',
+    )
+    expect(p.locator("#rcount")).to_have_text("3명")
+    expect(p.locator("#bubble")).to_contain_text("안녕, 둘째")
+    field("2행 개별 문구").focus()
+    expect(field("2행 개별 문구")).to_have_value("안녕, {이름}\n두 번째 줄")
+    paste("2행 전화번호", "01000000004\n01000000005")
+    p.click("#noBtn")
+    expect(field("2행 전화번호")).to_have_value("01000000001")
+    paste("2행 전화번호", "01000000004\n01000000005")
+    p.click("#yesBtn")
+    expect(field("2행 전화번호")).to_have_value("01000000004")
+    expect(field("2행 이름")).to_have_value("둘째")
+    p.click("#addRow")
+    expect(field("6행 이름")).to_be_focused()
+    field("6행 전화번호").fill("01000000000")
+    expect(p.locator("#dupCount")).to_have_text("1")
+    p.click("#toDup")
+    expect(field("6행 전화번호")).to_be_focused()
+    p.click('[aria-label="6행 삭제"]')
+    p.click("#yesBtn")
+    expect(p.locator("#dupCount")).to_have_text("0")
+    p.fill("#body", "{이름}님")
+    p.click("#preview")
+    expect(p.locator("#total")).to_have_text("3")
+    p.reload(wait_until="networkidle")
+    p.click("#edit")
+    expect(field("2행 개별 문구")).to_have_value("안녕, {이름}\n두 번째 줄")
+    field("2행 개별 문구").fill("")
+    expect(p.locator("#bubble")).to_have_text("둘째님")
+    p.click("#empty")
+    p.click("#yesBtn")
+    expect(p.locator("#rcount")).to_have_text("0명")
+    print(
+        "PASS grid, keyboard, multiline paste, edit, restore, API help, version dialog"
+    )
+
+
 def scenario(browser, auth):
     svc, url = server(auth)
     try:
@@ -66,6 +185,8 @@ def scenario(browser, auth):
         for width, height in [(390, 830), (915, 720), (1440, 900), (1366, 768)]:
             p.set_viewport_size({"width": width, "height": height})
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        if not auth:
+            grid_tests(p)
         p.click("#presets")
         p.locator("#samples button").first.click()
         expect(p.locator("#body")).to_have_value(re.compile("회의실"))
@@ -79,11 +200,17 @@ def scenario(browser, auth):
                 "buffer": data.encode("utf-8-sig"),
             }
         )
-        expect(p.locator("#list")).to_have_value(re.compile("김하늘"))
+        expect(p.get_by_label("1행 이름", exact=True)).to_have_value(
+            re.compile("김하늘")
+        )
         p.fill("#body", "{이름}님, 안녕하세요.\n내일 회의는 오전 10시에 시작합니다.")
         expect(p.locator("#bubble")).to_contain_text("김하늘님")
         p.click("#next")
         expect(p.locator("#bubble")).to_have_text("이바다님 별도 안내")
+        expect(p.locator("#dupCount")).to_have_text("1")
+        expect(p.locator("#badCount")).to_have_text("1")
+        p.click("#toBad")
+        expect(p.get_by_label("6행 전화번호", exact=True)).to_be_focused()
         p.click("#preview")
         p.wait_for_selector("#items tr")
         assert p.inner_text("#total") == "6"
@@ -92,6 +219,9 @@ def scenario(browser, auth):
         assert p.inner_text("#dmsg") == "이바다님 별도 안내"
         p.click("#detail button.wide")
         p.click("#edit")
+        expect(p.get_by_label("2행 개별 문구", exact=True)).to_have_value(
+            "이바다님 별도 안내"
+        )
         p.fill(
             "#body",
             "{이름}님, 안녕하세요.\n내일 회의는 오전 10시에 시작합니다.\n감사합니다.",
@@ -104,7 +234,17 @@ def scenario(browser, auth):
             p.click("#authdialog button.icon")
             assert p.is_hidden("#send")
             p.click("#edit")
-            p.fill("#list", "\n".join(f"0100000{i:04d}" for i in range(82)))
+            p.click("#empty")
+            p.click("#yesBtn")
+            p.click("#paste")
+            p.fill("#pasteArea", "\n".join(f"0100000{i:04d}" for i in range(82)))
+            p.click("#applyPaste")
+            expect(p.locator("#rcount")).to_have_text("82명")
+            p.click("#gridNext")
+            expect(p.get_by_label("82행 전화번호", exact=True)).to_have_value(
+                "01000000081"
+            )
+            p.click("#gridBack")
             p.fill("#body", "안녕하세요.")
             p.click("#preview")
             expect(p.locator("#total")).to_have_text("82")
@@ -158,7 +298,7 @@ def scenario(browser, auth):
             expect(p.locator("#title")).to_have_text("전송 결과")
             p.click("#restart")
             p.click("#yesBtn")
-            expect(p.locator("#list")).to_have_value("")
+            expect(p.get_by_label("1행 이름", exact=True)).to_have_value("")
             print("Downloaded Excel categories and result recovery verified")
         assert not errs, errs
         p.click("#quit")

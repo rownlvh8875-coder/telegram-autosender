@@ -1,6 +1,10 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const paths = {
+  plus: 'M5 12h14M12 5v14',
+  clipboard: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4',
+  trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',
+  refresh: 'M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6M4 13a8 8 0 0 0 14 5l3-3m0 6v-6h-6',
   next: 'M9 6l6 6-6 6',
   back: 'm15 6-6 6 6 6',
   down: 'm6 9 6 6 6-6',
@@ -91,10 +95,12 @@ const isIssue = (r) =>
   ].includes(r.state);
 const isSent = (r) => r.state === '전송 완료';
 
-const form = () => ({ text: $('list').value, body: $('body').value });
+const grid = contactTable();
+const form = () => ({ text: grid.data(), body: $('body').value });
 function alertUser(msg) {
   if ($('authdialog').open) {
     text('warning', msg);
+    $('warning').scrollIntoView({ block: 'nearest' });
     return;
   }
   text('toast', msg);
@@ -150,23 +156,9 @@ function renderDraft(d) {
   $('draftNote').classList.toggle('warn', !!r && r.state !== '조회 전');
   text(
     'draftNote',
-    r && r.state !== '조회 전' ? r.note : '명단 확인 단계에서는 메시지를 보내지 않습니다.',
+    r && r.state !== '조회 전' ? r.note : '다음 단계에서 명단을 확인한 후 전송할 수 있습니다.',
   );
-  text(
-    'format',
-    d.count
-      ? '조회 대상 ' +
-          d.ready +
-          '명' +
-          (d.repeated ? '  ·  중복 ' + d.repeated + '건' : '') +
-          (d.errors ? '  ·  오류 ' + d.errors + '건' : '')
-      : '',
-  );
-  if (!d.count) {
-    const el = node('i');
-    icon(el, 'upload');
-    $('format').append(el, '파일을 여기에 끌어다 놓으세요');
-  }
+  grid.validate(d);
 }
 function edit(changed = true) {
   if (changed) {
@@ -204,7 +196,7 @@ function go(target) {
     'sub',
     [
       '',
-      '한 번 작성한 메시지를 각 사람의 텔레그램 대화방으로 보냅니다.',
+      '연락처와 메시지를 입력하고 사람별 미리보기를 확인하세요.',
       '전화번호를 조회한 뒤, 표시 이름과 문구를 대조하고 보낼 사람을 선택하세요.',
       '전송 내역과 추가 연락이 필요한 대상을 확인하세요.',
     ][step],
@@ -235,7 +227,18 @@ function buttons() {
     valid = idle && !offline;
   const waiting = model.rows.some(isWaiting),
     ready = model.rows.some(isReady);
-  for (const id of ['list', 'body', 'insert', 'load', 'empty', 'presets', 'account', 'quit'])
+  for (const id of [
+    'gridControls',
+    'updates',
+    'paste',
+    'body',
+    'insert',
+    'load',
+    'empty',
+    'presets',
+    'account',
+    'quit',
+  ])
     $(id).disabled = !idle;
   $('preview').disabled = !valid;
   $('save').disabled = !(valid && model.rows.length);
@@ -473,7 +476,7 @@ function update(next, op) {
         .map((r) => r.idx),
     );
     if (op === 'state' && prev.tag !== model.tag && 'text' in next && !dirty) {
-      $('list').value = next.text;
+      grid.set(next.text);
       $('body').value = next.body;
     }
     if (prev.rev === -1 && model.rows.length) {
@@ -540,17 +543,15 @@ async function poll() {
     );
   }
 }
-$('list').oninput = () => {
-  draftIndex = 0;
-  edit();
-};
 $('body').oninput = () => edit();
 $('prev').onclick = () => {
   draftIndex--;
+  grid.preview(draftIndex);
   edit(false);
 };
 $('next').onclick = () => {
   draftIndex++;
+  grid.preview(draftIndex);
   edit(false);
 };
 $('insert').onclick = () => {
@@ -597,7 +598,7 @@ for (const [title, msg] of [
 }
 $('empty').onclick = $('restart').onclick = async () => {
   if (
-    ($('list').value || $('body').value || model.rows.length) &&
+    (grid.data().length || $('body').value || model.rows.length) &&
     !(await ask(
       '새로 작성할까요?',
       finished && !exported
@@ -608,10 +609,11 @@ $('empty').onclick = $('restart').onclick = async () => {
   )
     return;
   if (await act('clear', { tag: model.tag })) {
-    $('list').value = $('body').value = '';
+    grid.set([]);
+    $('body').value = '';
     draftIndex = 0;
     go(1);
-    $('list').focus();
+    grid.focus(0, 0);
   }
 };
 $('step1').onclick = $('edit').onclick = () => go(1);
@@ -641,7 +643,7 @@ async function importFile(file) {
     return;
   }
   if (
-    $('list').value.trim() &&
+    grid.data().length &&
     !(await ask(
       '기존 연락처를 바꿀까요?',
       '새 파일의 첫 시트로 연락처를 교체합니다. 숨긴 행도 포함됩니다.',
@@ -657,7 +659,8 @@ async function importFile(file) {
     for (let i = 0; i < bytes.length; i += 16384)
       data += String.fromCharCode(...bytes.subarray(i, i + 16384));
     const res = await api('import', { ext: file.name.split('.').pop().toLowerCase(), data: btoa(data) });
-    $('list').value = res.text;
+    if (!res.cells.length) throw Error('파일에 연락처가 없습니다.');
+    grid.set(res.cells);
     draftIndex = 0;
     edit();
     alertUser('파일을 불러왔습니다. 숨긴 행과 개별 문구도 확인하세요.');
@@ -811,11 +814,25 @@ document
   .querySelectorAll('[data-close]')
   .forEach((b) => (b.onclick = () => b.closest('dialog').close()));
 $('authdialog').onclose = () => {
-  $('pw').value = $('apihash').value = '';
+  $('apiid').value = $('pw').value = $('apihash').value = '';
   if (['qr', 'connecting', 'password'].includes(model.auth) && !busy) act('cancel');
 };
 $('qrstart').onclick = () => {
-  const p = { api_id: $('apiid').value, api_hash: $('apihash').value, remember: $('remember').checked };
+  const p = {
+    api_id: $('apiid').value.trim(),
+    api_hash: $('apihash').value.trim(),
+    remember: $('remember').checked,
+  };
+  if (!/^[1-9][0-9]{0,9}$/.test(p.api_id) || Number(p.api_id) >= 2 ** 31) {
+    alertUser('App api_id의 숫자를 확인하세요.');
+    $('apiid').focus();
+    return;
+  }
+  if (!/^[a-fA-F0-9]{32}$/.test(p.api_hash)) {
+    alertUser('App api_hash를 32자리 모두 복사하세요.');
+    $('apihash').focus();
+    return;
+  }
   $('apihash').value = '';
   authIntent = true;
   act('login', p);
@@ -861,3 +878,4 @@ $('quit').onclick = async () => {
 };
 go(1);
 poll();
+updateCenter();

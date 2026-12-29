@@ -63,7 +63,11 @@ func run(test bool) error {
 	if err = unpack(dir); err != nil {
 		return err
 	}
-	args := []string{"-I", "-B", "-X", "utf8", filepath.Join(dir, "app", "start.py"), "--portable"}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	args := []string{"-I", "-B", "-X", "utf8", filepath.Join(dir, "app", "start.py"), "--portable", exe}
 	if test {
 		args = append(args, "--self-test")
 	}

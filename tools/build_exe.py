@@ -6,11 +6,11 @@ import argparse
 import base64
 import hashlib
 import os
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 from tempfile import TemporaryDirectory
-from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
+from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from runtime import PYTHON, PYTHON_HASH, ROOT, build_deps, fetch
 
@@ -48,6 +48,9 @@ def bundle(work, cache):
             "batch.py",
             "contacts.py",
             "ui.js",
+            "grid.js",
+            "updates.js",
+            "updater.py",
             "style.css",
             "index.html",
         ):

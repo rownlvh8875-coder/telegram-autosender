@@ -146,12 +146,9 @@ class Row:
         }
 
 
-def parse(text, template, *, draft=False):
-    require(
-        isinstance(text, str) and isinstance(template, str) and len(text) <= 1_000_000,
-        "목록이 너무 큽니다.",
-    )
-    template = clean(template)
+def records_from_text(text):
+    """Convert Excel clipboard or file rows to three unexpanded cell values."""
+    require(isinstance(text, str) and len(text) <= 1_000_000, "목록이 너무 큽니다.")
     text = text.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
     delim = "\t" if "\t" in text else ","
     records = []
@@ -194,13 +191,52 @@ def parse(text, template, *, draft=False):
             records.append((name, raw, override))
     except csv.Error:
         raise Notice("따옴표 또는 열 구분이 잘못되었습니다.")
-    require(records, "전화번호를 한 줄에 한 명씩 입력하세요.")
+    require(len(records) <= 10000, "한 번에 10,000행 이하로 입력하세요.")
+    return records
+
+
+def grid_records(data):
+    # Grid cells are literal. In particular never re-interpret a name as a header.
+    if isinstance(data, str):
+        return records_from_text(data)
+    require(
+        isinstance(data, list) and len(data) <= 10000,
+        "한 번에 10,000행 이하로 입력하세요.",
+    )
+    size = 0
+    records = []
+    for row in data:
+        require(
+            isinstance(row, list)
+            and len(row) == 3
+            and all(isinstance(x, str) for x in row),
+            "연락처 표를 확인하세요.",
+        )
+        size += sum(map(len, row))
+        require(size <= 1_000_000, "목록이 너무 큽니다.")
+        name, raw, override = map(clean, row)
+        require(
+            len(name) <= 100
+            and len(raw) <= 80
+            and not any(c in name + raw for c in "\r\n\t"),
+            "이름과 전화번호 칸을 확인하세요.",
+        )
+        if name or raw or override:
+            records.append((name, raw, override))
+    return records
+
+
+def parse(text, template, *, draft=False):
+    require(isinstance(template, str), "문구를 확인하세요.")
+    template = clean(template)
+    records = grid_records(text)
+    require(records, "받는 사람 표에 전화번호를 입력하세요.")
     require(
         draft or template or any(row[2] for row in records),
         "전송할 메시지를 입력하세요.",
     )
-    require(len(records) <= 10000, "한 번에 10,000행 이하로 입력하세요.")
     seen = {}
+    has_content = bool(template or any(record[2] for record in records))
     rows = []
     for idx, (name, raw, override) in enumerate(records, 1):
         num = normalize(raw)
@@ -225,7 +261,7 @@ def parse(text, template, *, draft=False):
             )
         elif not name and "{이름}" in msg:
             r.mark("입력 오류", "이름을 입력하거나 {이름}을 지워 주세요.")
-        elif not body.strip() and not draft:
+        elif not body.strip() and (not draft or has_content):
             r.mark("입력 오류", "전송할 문구가 비어 있습니다.")
         elif len(body.encode("utf-16-le")) > 8192:
             r.mark(
@@ -239,7 +275,7 @@ def parse(text, template, *, draft=False):
 
 
 def draft_preview(text, body, index):
-    if not text.strip():
+    if text == [] or isinstance(text, str) and not text.strip():
         return {
             "count": 0,
             "ready": 0,
@@ -257,6 +293,7 @@ def draft_preview(text, body, index):
         "repeated": sum(r.state == "중복 제외" for r in rows),
         "index": i,
         "row": rows[i].public(),
+        "issues": [[r.idx - 1, r.state, r.note] for r in rows if r.state != "조회 전"],
     }
 
 
