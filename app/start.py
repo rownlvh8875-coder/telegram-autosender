@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import secrets
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -105,6 +106,7 @@ class Local(ThreadingHTTPServer):
         self.quit = asyncio.Event()
         self.app = Batch()
         self.open_browser = True
+        self.reopen = lambda: False
 
     def handle_error(self, request, client_address):
         pass
@@ -138,21 +140,36 @@ class Local(ThreadingHTTPServer):
                 return {}
             return await self.app.command(op, p)
 
+    def launch_browser(self):
+        self.last = time.monotonic()
+        try:
+            os.startfile(self.url)
+        except OSError:
+            import ctypes
+
+            ctypes.windll.user32.MessageBoxW(
+                None,
+                "브라우저 주소창에 다음 주소를 입력하세요. 다른 사람에게 공유하지 마세요.\n\n"
+                + self.url,
+                "한 명씩",
+                0x40,
+            )
+
     async def run(self):
         threading.Thread(target=self.serve_forever, daemon=True).start()
-        print("\n  한 명씩   |   텔레그램 개별 전송 도우미\n")
-        print(
-            "  이 창은 사용 중 열어 두세요. 브라우저가 열리지 않으면 아래 주소를 직접 여세요."
-        )
-        print("  전용 주소이므로 공유하지 마세요.\n\n  " + self.url + "\n", flush=True)
+        if "--portable" not in sys.argv:
+            print("\n  한 명씩   |   텔레그램 개별 전송 도우미\n")
+            print(
+                "  사용 중 이 창을 열어 두세요. 전용 주소를 다른 사람과 공유하지 마세요."
+            )
+            print("  " + self.url + "\n", flush=True)
         try:
             if os.name == "nt" and self.open_browser:
-                try:
-                    os.startfile(self.url)
-                except OSError:
-                    pass
+                self.launch_browser()
             while not self.quit.is_set():
                 await asyncio.sleep(0.5)
+                if self.reopen():
+                    self.launch_browser()
                 if time.monotonic() - self.last > 130:
                     self.app.stop.set()
                     if not self.app.job:
@@ -169,19 +186,116 @@ class Local(ThreadingHTTPServer):
             print("  종료되었습니다.")
 
 
-async def main():
-    if os.name == "nt":
-        import ctypes
+async def smoke_test():
+    """Check the exact packaged runtime with synthetic data, on loopback only."""
+    from http.client import HTTPConnection
+    from io import BytesIO
+    from openpyxl import load_workbook
 
-        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
-        kernel.CreateMutexW.restype = ctypes.c_void_p
-        guard = kernel.CreateMutexW(None, 0, "Local\\OneByOne_KR_v1")
-        if not guard or ctypes.get_last_error() == 183:
-            print("  이미 열린 프로그램 창을 확인하세요.")
-            return 1
-    await Local().run()
+    if os.name == "nt":
+        from account import dpapi
+
+        sample = secrets.token_bytes(32)
+        if dpapi(dpapi(sample), True) != sample:
+            raise RuntimeError("DPAPI check failed")
+    server = Local()
+    server.open_browser = False
+    server.app.account.path = None
+    task = asyncio.create_task(server.run())
+
+    def visit():
+        h = HTTPConnection(server.host, timeout=12)
+        try:
+            for path in ("/", "/ui.js", "/style.css"):
+                h.request("GET", path)
+                answer = h.getresponse()
+                if answer.status != 200 or len(answer.read()) < 100:
+                    raise RuntimeError("Missing application assets")
+
+            def submit(op, **params):
+                h.request(
+                    "POST",
+                    "/api",
+                    json.dumps(dict(op=op, **params)),
+                    headers={
+                        "Content-Type": "application/json",
+                        "Origin": "http://" + server.host,
+                        "X-One-Key": server.token,
+                    },
+                )
+                answer = h.getresponse()
+                if answer.status != 200:
+                    raise RuntimeError("Local API failed")
+                return json.loads(answer.read())
+
+            data = submit(
+                "preview",
+                text="예시\t01000000000\n예시\t01000000000\n오류\t010",
+                body="{이름}님 안내입니다.",
+            )
+            if [r["state"] for r in data["rows"]] != [
+                "조회 전",
+                "중복 제외",
+                "입력 오류",
+            ] or data["rows"][0]["body"] != "예시님 안내입니다.":
+                raise RuntimeError("Preview mismatch")
+            result = submit("report", tag=data["tag"])
+            wb = load_workbook(BytesIO(base64.b64decode(result["data"])))
+            if (
+                wb.sheetnames != ["확인 필요", "전체 결과"]
+                or wb.worksheets[1].max_row != 4
+            ):
+                raise RuntimeError("Report mismatch")
+            wb.close()
+            submit("quit")
+        finally:
+            h.close()
+
+    try:
+        await asyncio.to_thread(visit)
+    finally:
+        server.quit.set()
+        await task
     return 0
+
+
+async def main():
+    if "--self-test" in sys.argv:
+        return await smoke_test()
+    if os.name != "nt":
+        await Local().run()
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateEventW.argtypes = [
+        ctypes.c_void_p,
+        wintypes.BOOL,
+        wintypes.BOOL,
+        wintypes.LPCWSTR,
+    ]
+    kernel.CreateEventW.restype = wintypes.HANDLE
+    kernel.SetEvent.argtypes = [wintypes.HANDLE]
+    kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel.WaitForSingleObject.restype = wintypes.DWORD
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    # A second double-click reopens the original page. No URL or token is persisted.
+    event = kernel.CreateEventW(None, False, False, "Local\\OneByOne_KR_Open_v12")
+    existed = ctypes.get_last_error() == 183
+    if not event:
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        if existed:
+            if not kernel.SetEvent(event):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return 0
+        server = Local()
+        server.reopen = lambda: kernel.WaitForSingleObject(event, 0) == 0
+        await server.run()
+        return 0
+    finally:
+        kernel.CloseHandle(event)
 
 
 if __name__ == "__main__":

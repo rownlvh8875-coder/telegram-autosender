@@ -2,7 +2,15 @@
 
 텔레그램 개인 계정으로 같은 안내를 여러 사람에게 각각 보낼 수 있는 Windows용 비공식 프로그램입니다. 전화번호와 공통 문구를 입력하면 사람별 메시지를 미리 확인할 수 있습니다.
 
-## Windows에서 시작하기
+## Windows에서 바로 실행하기
+
+**[최신 OneByOne.exe 다운로드](https://github.com/rownlvh8875-coder/telegram-autosender/releases/latest/download/OneByOne.exe)** · [릴리스와 SHA-256 확인](https://github.com/rownlvh8875-coder/telegram-autosender/releases/latest)
+
+Windows 10·11 x64에서 EXE만 더블클릭하면 기본 브라우저에 작성 화면이 열립니다. Python 설치나 관리자 권한이 필요 없습니다. 이 비공식 도구는 코드 서명이 없습니다. 저장소가 비공개이면 GitHub에서 내려받을 때 읽기 권한이 필요합니다.
+
+**처음 사용할 때**는 연락처를 붙여넣고 미리보기부터 확인하세요. 조회와 발송은 내 텔레그램 계정을 연결한 후에 진행합니다. 계정 연결 창에서 API 발급 방법을 펼쳐볼 수 있습니다. 가족이나 동료에게는 EXE만 전달하고 개인 로그인 정보는 공유하지 마세요.
+
+## 소스 코드로 실행하기
 
 1. 이 저장소에서 **Code → Download ZIP**을 선택하고 압축을 모두 풉니다.
 2. **Start.cmd**를 실행합니다. 소스에서 처음 실행할 때만 Python 공식 배포본과 필요한 패키지를 받아 해시를 확인하고 프로그램 폴더에 준비합니다. 실행 환경이 포함된 배포용 ZIP에서는 이 과정이 생략됩니다.
@@ -63,8 +71,27 @@ python tests/run.py
 python tools/runtime.py
 ~~~
 
-위 명령은 내려받은 파일의 SHA-256을 검사한 후 dist 폴더에 Windows x64 배포용 ZIP을 만듭니다. 원본 파일이 이미 있다면 --cache 옵션으로 보관 폴더를 지정할 수 있습니다. 실행 환경과 테스트 자료는 소스 저장소에 포함되지 않습니다.
+위 명령은 내려받은 파일의 SHA-256을 검사한 후 dist 폴더에 Windows x64 배포용 ZIP을 만듭니다. 원본 파일이 이미 있다면 --cache 옵션으로 보관 폴더를 지정할 수 있습니다. 실행 환경과 빌드 결과물은 소스 저장소에 포함되지 않습니다.
 
 - app 폴더에는 화면, 연락처 처리, 계정 연결, 전송 로직이 있습니다.
 - tools 폴더에는 Windows 실행 환경 준비 도구와 의존성 URL 및 해시가 있습니다.
 - tests 폴더에는 가상 응답을 사용하는 동작 검사와 브라우저 테스트가 있습니다.
+
+## 단일 EXE 만들기
+
+Python 3.13과 Go 1.27.5가 설치된 환경에서 다음을 실행합니다.
+
+~~~sh
+python tools/build_exe.py
+~~~
+
+빌드 도구는 버전을 고정한 go-winres로 Windows 아이콘과 버전 정보를 설정하고 Go로 Windows x64 실행 파일을 빌드합니다. dist 폴더에 OneByOne.exe와 SHA256SUMS.txt가 생성됩니다. EXE는 실행할 때 임시 전용 폴더에 앱을 풀고 정상 종료 시 해당 폴더를 정리합니다. 사용자 로그인 정보는 빌드 대상에 포함하지 않습니다.
+
+Windows PowerShell에서 다음과 같이 로그인이나 실제 전송 없이 실행 환경을 점검할 수 있습니다. 종료 코드 0은 확인을 통과했다는 의미입니다.
+
+~~~powershell
+$process = Start-Process -FilePath .\dist\OneByOne.exe -ArgumentList '--self-test' -Wait -PassThru
+$process.ExitCode
+~~~
+
+릴리스 워크플로는 main의 release/v1.2.0.md가 변경되면 Windows에서 EXE를 빌드합니다. 로컬 화면, 가상 번호 검증, Excel 내보내기, 임의 데이터의 Windows DPAPI 처리를 확인한 후 v1.2.0을 게시합니다. 이미 게시된 릴리스를 덮어쓰지 않습니다.

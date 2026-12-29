@@ -256,7 +256,7 @@
       </section>
       <footer class="row">
         <span><i data-icon="shield"></i>연락처와 작성 내용은 이 PC에 자동 저장되지 않습니다.</span
-        ><span>한 명씩 &nbsp; v1.1</span>
+        ><span>한 명씩 &nbsp; v1.2.0</span>
       </footer>
     </main>
 
@@ -329,11 +329,28 @@
       </div>
       <div id="intro">
         <p>
-          본인 계정으로 보내는 비공식 프로그램입니다. 처음에는
-          <a href="https://my.telegram.org/apps" target="_blank" rel="noreferrer"
-            >텔레그램 API 발급 페이지 ↗</a
-          >에서 본인 앱을 등록하고 아래 두 값을 입력하세요.
+          내 계정으로 메시지를 보내는 비공식 프로그램입니다. 첫 연결에는 본인의 API 정보가 필요합니다.
         </p>
+        <div class="firstSteps">
+          <a href="https://my.telegram.org/apps" target="_blank" rel="noreferrer"
+            >1. 텔레그램에서 API 정보 확인 ↗</a
+          >
+          <details>
+            <summary>처음 발급받는 경우</summary>
+            <ol>
+              <li>위 링크에서 내 텔레그램 전화번호로 로그인합니다.</li>
+              <li>
+                API development tools에서 본인 앱 이름과 영문 약칭을 입력하고 Desktop을 선택합니다. 이미
+                등록했다면 기존 앱을 사용하세요.
+              </li>
+              <li>
+                App api_id와 App api_hash를 아래 칸에 각각 붙여넣으세요. 인증 코드와 API 정보는 다른
+                사람에게 보내지 마세요.
+              </li>
+            </ol>
+          </details>
+        </div>
+        <p><b>2. 발급받은 정보 입력</b></p>
         <label
           >API ID<input id="apiid" type="text" inputmode="numeric" autocomplete="off" placeholder="숫자"
         /></label>
@@ -346,7 +363,7 @@
         <p class="fine">
           개인 PC에서만 사용하세요. 저장하면 같은 Windows 사용자가 내 계정으로 보낼 수 있습니다.
         </p>
-        <button id="qrstart" class="primary wide">QR 코드로 연결</button>
+        <button id="qrstart" class="primary wide">3. 연결용 QR 코드 열기</button>
       </div>
       <div id="resume" hidden>
         <p>이 PC에 저장된 계정을 연결합니다. 계정을 바꾸려면 기존 저장 정보를 먼저 삭제하세요.</p>

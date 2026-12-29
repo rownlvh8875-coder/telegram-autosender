@@ -1298,3 +1298,33 @@ dialog .wide {
     min-width: 160px;
   }
 }
+
+.firstSteps {
+  padding: 14px 16px;
+  background: #eff5ff;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.firstSteps summary {
+  cursor: pointer;
+  color: #42628d;
+  margin-top: 10px;
+  font-weight: 500;
+}
+.firstSteps ol {
+  font-size: 13px;
+  margin-bottom: 0;
+}
+.firstSteps li + li {
+  margin-top: 6px;
+}
+#intro label:not(.agree) {
+  margin-top: 10px;
+}
+#intro .fine {
+  font-size: 12px;
+}
+#authdialog {
+  max-height: 92vh;
+  overflow: auto;
+}

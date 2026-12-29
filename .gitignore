@@ -29,3 +29,6 @@ __pycache__/
 *.local.*
 .DS_Store
 Thumbs.db
+*.exe
+*.syso
+launcher/payload.zip
