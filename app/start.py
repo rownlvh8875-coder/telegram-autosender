@@ -27,6 +27,9 @@ HERE = Path(__file__).resolve().parent
 STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/emojis.js": ("emojis.js", "text/javascript; charset=utf-8"),
+    "/emoji-data.json": ("emoji-data.json", "application/json; charset=utf-8"),
+    "/UNICODE.txt": ("UNICODE.txt", "text/plain; charset=utf-8"),
     "/grid.js": ("grid.js", "text/javascript; charset=utf-8"),
     "/updates.js": ("updates.js", "text/javascript; charset=utf-8"),
     "/ui.js": ("ui.js", "text/javascript; charset=utf-8"),
@@ -155,7 +158,10 @@ class Local(ThreadingHTTPServer):
             self.last = time.monotonic()
             if op == "draft":
                 return draft_preview(
-                    p.get("text", ""), p.get("body", ""), int(p.get("index", 0))
+                    p.get("text", ""),
+                    p.get("body", ""),
+                    int(p.get("index", 0)),
+                    p.get("custom"),
                 )
             if op == "paste":
                 return {"cells": records_from_text(p["text"])}
@@ -268,6 +274,14 @@ async def smoke_test():
                     raise RuntimeError("Local API failed")
                 return json.loads(answer.read())
 
+            draft = submit(
+                "draft",
+                text=[["별", "01000000000", ""]],
+                body="📢{이름}🎉",
+                custom={"0": [[6, "🎉", "9007199254740993"]]},
+            )
+            if draft["row"]["custom"] != [[3, "🎉", "9007199254740993"]]:
+                raise RuntimeError("Emoji offset mismatch")
             data = submit(
                 "preview",
                 text="예시\t01000000000\n예시\t01000000000\n오류\t010",

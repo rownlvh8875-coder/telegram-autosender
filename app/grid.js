@@ -120,7 +120,7 @@ function contactTable() {
         if (j === 1) field.type = 'tel';
         if (j === 2) field.rows = 1;
         field.value = row[j];
-        if (i === 0) field.placeholder = ['이름 입력', '010-0000-0000', '비우면 공통 메시지 사용'][j];
+        if (i === 0) field.placeholder = ['이름 입력', '010-0000-0000', '비우면 공통 문구'][j];
         field.onfocus = () => select(i);
         field.oninput = () => {
           row[j] = field.value;
@@ -153,6 +153,10 @@ function contactTable() {
           }
         };
         td.append(field);
+        if (j === 2) {
+          td.className = 'individual';
+          td.append(emoji.attach(field, row, i));
+        }
         tr.append(td);
       });
       const status = node('td'),
@@ -206,8 +210,9 @@ function contactTable() {
     paint();
     focus(rows.length - 1, j);
   }
-  function set(values) {
+  function set(values, custom = {}) {
     rows = Array.isArray(values) ? values.map((row) => row.slice()) : [];
+    rows.forEach((row, i) => emoji.restore(row, emoji.rawPositions(row[2], custom?.[i + 1])));
     issues.clear();
     active = offset = draftIndex = 0;
     paint();
@@ -227,6 +232,7 @@ function contactTable() {
         if (!singleColumn || bulk) return r;
         const merged = (rows[start + k] || blank()).slice();
         merged[names ? 0 : 1] = r[1];
+        if (rows[start + k]) emoji.restore(merged, emoji.get(rows[start + k]));
         return merged;
       });
       if (bulk) $('bulkDialog').close();

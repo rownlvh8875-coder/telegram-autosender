@@ -161,7 +161,7 @@ class Account:
                 int(api_id),
                 api_hash,
                 device_model="One by One · PC",
-                app_version="1.3.0",
+                app_version="1.4.0",
                 lang_code="ko",
                 system_lang_code="ko",
                 request_retries=0,

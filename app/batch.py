@@ -8,6 +8,7 @@ import time
 
 from account import Account, account_name
 from contacts import Notice, parse, require
+from emoji_packs import EmojiShelf, entities
 from telethon import errors, functions, types, utils
 
 
@@ -42,6 +43,8 @@ def reason(exc):
 class Batch:
     def __init__(self):
         self.account = Account()
+        self.shelf = EmojiShelf()
+        self.source_custom = {}
         self.rows = []
         self.tag = ""
         self.job = ""
@@ -134,7 +137,11 @@ class Batch:
         if op == "state":
             response = self.state(p.get("rev", -1))
             if p.get("tag") != self.tag:
-                response.update(text=self.source_text, body=self.source_body)
+                response.update(
+                    text=self.source_text,
+                    body=self.source_body,
+                    custom=self.source_custom,
+                )
             return response
         if op == "stop":
             if self.job:
@@ -144,8 +151,14 @@ class Batch:
         require(not self.job, "진행 중인 작업이 있습니다.")
         if op in ("preview", "clear") and "tag" in p and p["tag"] != self.tag:
             raise Notice("다른 창에서 명단이 변경되었습니다. 새로고침 후 확인하세요.")
+        if op in ("emoji_packs", "emoji_page"):
+            return await self.shelf.request(self, op, p)
         if op == "preview":
-            self.rows = parse(p.get("text", ""), p.get("body", ""))
+            marks = p.get("custom", {})
+            rows = parse(p.get("text", ""), p.get("body", ""), custom=marks)
+            self.shelf.verify(a, rows)
+            self.rows = rows
+            self.source_custom = marks
             self.source_text, self.source_body = p["text"], p.get("body", "")
             self.done = self.total = 0
             self.has_sent = False
@@ -158,6 +171,7 @@ class Batch:
             self.done = self.total = 0
             self.has_sent = False
             self.source_text = self.source_body = ""
+            self.source_custom = {}
             self.checked_by = None
             self.fresh()
         elif op == "login":
@@ -178,6 +192,7 @@ class Batch:
                     require(a.auth != "on", "계정이 이미 연결되었습니다.")
                 a.auth = "closing"
                 await a.cancel(forget=op == "logout")
+                self.shelf = EmojiShelf()
                 self.checked_by = None
                 for r in self.rows:
                     r.peer = None
@@ -191,6 +206,7 @@ class Batch:
                 any(r.state in ("조회 전", "미조회") for r in self.rows),
                 "조회할 번호가 없습니다.",
             )
+            self.shelf.verify(a, self.rows)
             self.checked_by = a.me.id
             self.start("조회", self.lookup())
         elif op == "send":
@@ -210,6 +226,7 @@ class Batch:
                 and len(ids) == len(set(ids)),
                 "전송 대상이 바뀌었습니다.",
             )
+            self.shelf.verify(a, [eligible[i] for i in ids])
             selected = set(ids)
             self.has_sent = True
             for i, r in eligible.items():
@@ -241,6 +258,7 @@ class Batch:
             self.account.me.id,
             r.peer.user_id,
             hashlib.sha256(r.body.encode()).digest(),
+            tuple(tuple(mark) for mark in r.custom),
         )
 
     def limit(self, ex):
@@ -365,6 +383,7 @@ class Batch:
                         r.peer,
                         r.body,
                         parse_mode=None,
+                        formatting_entities=entities(r),
                         link_preview=False,
                         clear_draft=False,
                         allow_paid_stars=None,

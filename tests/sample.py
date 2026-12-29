@@ -4,7 +4,7 @@ import time
 from types import SimpleNamespace
 
 from start import Local
-from telethon import errors, types
+from telethon import errors, functions, types
 
 
 class FakeClient:
@@ -13,6 +13,36 @@ class FakeClient:
         self.calls = []
 
     async def __call__(self, req):
+        if isinstance(req, functions.messages.GetEmojiStickersRequest):
+            return SimpleNamespace(
+                sets=[
+                    types.StickerSet(710, 12, "테스트 팩", "sample", 2, 1, emojis=True),
+                    types.StickerSet(
+                        711, 13, "보관함", "old", 1, 2, archived=True, emojis=True
+                    ),
+                ]
+            )
+        if isinstance(req, functions.messages.GetStickerSetRequest):
+            assert (req.stickerset.id, req.stickerset.access_hash) == (710, 12)
+            return SimpleNamespace(
+                documents=[
+                    types.Document(
+                        9007199254740993 + i,
+                        23,
+                        b"",
+                        None,
+                        "application/x-tgsticker",
+                        12345,
+                        2,
+                        [
+                            types.DocumentAttributeCustomEmoji(
+                                cp, req.stickerset, free=i == 0
+                            )
+                        ],
+                    )
+                    for i, cp in enumerate(["🎉", "❤️"])
+                ]
+            )
         self.calls.append((time.monotonic(), req.phone))
         digit = int(req.phone[-1])
         if digit == 3:

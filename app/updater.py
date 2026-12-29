@@ -15,7 +15,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from contacts import Notice, require
 
-VERSION = "v1.3.0"
+VERSION = "v1.4.0"
 REPO = "rownlvh8875-coder/telegram-autosender"
 API = f"https://api.github.com/repos/{REPO}/releases"
 CDN = {

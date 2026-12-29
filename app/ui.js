@@ -1,6 +1,8 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const paths = {
+  smile: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M8 14q4 6 8 0M9 9v1m6-1v1',
+  undo: 'M9 5 3 11l6 6m-6-6h11q7 0 7 8',
   plus: 'M5 12h14M12 5v14',
   clipboard: 'M9 5H5v16h14V5h-4M9 3h6v4H9zM9 12h6m-6 4h4',
   trash: 'M3 6h18M6 6l1 15h10l1-15M9 6V3h6v3m-5 4v7m4-7v7',
@@ -95,8 +97,12 @@ const isIssue = (r) =>
   ].includes(r.state);
 const isSent = (r) => r.state === '전송 완료';
 
+const emoji = emojiTools();
 const grid = contactTable();
-const form = () => ({ text: grid.data(), body: $('body').value });
+function form() {
+  const rows = grid.data();
+  return { text: rows, body: $('body').value, custom: emoji.data(rows) };
+}
 function alertUser(msg) {
   if ($('authdialog').open) {
     text('warning', msg);
@@ -123,12 +129,21 @@ async function api(op, data = {}) {
 function ask(title, message, action) {
   return new Promise((resolve) => {
     const d = $('ask');
+    if (d.open) return resolve(false);
     text('askTitle', title);
     text('askText', message);
     text('yesBtn', action);
-    d.returnValue = '';
-    d.onclose = () => resolve(d.returnValue === 'accept');
-    $('yesBtn').onclick = () => d.close('accept');
+    // A dialog's close event can arrive after the next prompt has already opened.
+    function finish(answer) {
+      d.close();
+      resolve(answer);
+    }
+    $('noBtn').onclick = () => finish(false);
+    $('yesBtn').onclick = () => finish(true);
+    d.oncancel = (event) => {
+      event.preventDefault();
+      finish(false);
+    };
     d.showModal();
   });
 }
@@ -150,7 +165,7 @@ function renderDraft(d) {
   }
   show('sky', !sample);
   show('messageView', !!sample);
-  text('bubble', sample);
+  emoji.render($('bubble'), sample, r ? r.custom : emoji.data([])[0]);
   text('time', new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }));
   $('messageView').scrollTop = 0;
   $('draftNote').classList.toggle('warn', !!r && r.state !== '조회 전');
@@ -233,6 +248,7 @@ function buttons() {
     'paste',
     'body',
     'insert',
+    'emoticons',
     'load',
     'empty',
     'presets',
@@ -297,7 +313,7 @@ function buttons() {
 function details(r) {
   text('dtitle', r.idx + '. ' + (r.name || '이름 없음') + ' · ' + (r.phone || '번호 없음'));
   text('dnote', [r.profile, r.state, r.note, r.when].filter(Boolean).join(' · '));
-  text('dmsg', r.body || '메시지가 없습니다.');
+  emoji.render($('dmsg'), r.body || '메시지가 없습니다.', r.custom);
   $('detail').showModal();
 }
 function drawRows() {
@@ -384,7 +400,8 @@ function drawRows() {
     );
     const note = node('td');
     if (!r.note || isReady(r)) {
-      const msg = node('div', r.body, 'clip');
+      const msg = node('div', undefined, 'clip');
+      emoji.render(msg, r.body, r.custom);
       msg.title = r.body;
       note.append(msg);
     } else {
@@ -460,6 +477,7 @@ function accountUI() {
 function update(next, op) {
   const prev = model;
   model = { ...prev, ...next };
+  if (prev.auth === 'on' && model.auth !== 'on') emoji.disconnect();
   offline = false;
   show('offline', false);
   if (next.rows) {
@@ -476,8 +494,8 @@ function update(next, op) {
         .map((r) => r.idx),
     );
     if (op === 'state' && prev.tag !== model.tag && 'text' in next && !dirty) {
-      grid.set(next.text);
-      $('body').value = next.body;
+      grid.set(next.text, next.custom);
+      emoji.assign($('body'), next.body, emoji.rawPositions(next.body, next.custom?.[0]));
     }
     if (prev.rev === -1 && model.rows.length) {
       finished = model.has_sent && !model.job;
@@ -556,9 +574,8 @@ $('next').onclick = () => {
 };
 $('insert').onclick = () => {
   const b = $('body');
-  b.setRangeText('{이름}', b.selectionStart, b.selectionEnd, 'end');
+  emoji.insert(b, '{이름}');
   b.focus();
-  edit();
 };
 $('formatHelp').onclick = () => $('formatDialog').showModal();
 $('presets').onclick = () => $('templates').showModal();
@@ -591,7 +608,7 @@ for (const [title, msg] of [
       ))
     )
       return;
-    $('body').value = msg;
+    emoji.assign($('body'), msg);
     edit();
     $('body').focus();
   };
@@ -610,7 +627,7 @@ $('empty').onclick = $('restart').onclick = async () => {
     return;
   if (await act('clear', { tag: model.tag })) {
     grid.set([]);
-    $('body').value = '';
+    emoji.assign($('body'), '');
     draftIndex = 0;
     go(1);
     grid.focus(0, 0);
@@ -759,10 +776,9 @@ $('send').onclick = () => {
   const root = document.createDocumentFragment();
   for (const r of rows) {
     const article = node('article');
-    article.append(
-      node('b', (r.name || '이름 없음') + ' · ' + r.phone + ' → ' + r.profile),
-      node('p', r.body),
-    );
+    const message = node('p');
+    emoji.render(message, r.body, r.custom);
+    article.append(node('b', (r.name || '이름 없음') + ' · ' + r.phone + ' → ' + r.profile), message);
     root.append(article);
   }
   $('names').replaceChildren(root);

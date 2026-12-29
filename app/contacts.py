@@ -128,6 +128,7 @@ class Row:
     note: str = ""
     profile: str = ""
     when: str = ""
+    custom: list = field(default_factory=list)
     peer: object = field(default=None, repr=False)
 
     def mark(self, state, note=""):
@@ -139,6 +140,7 @@ class Row:
             "name": self.name,
             "phone": display(self.phone) if self.phone else self.raw,
             "body": self.body,
+            "custom": self.custom,
             "state": self.state,
             "note": self.note,
             "profile": self.profile,
@@ -226,7 +228,51 @@ def grid_records(data):
     return records
 
 
-def parse(text, template, *, draft=False):
+def expand(msg, name, spans):
+    """Telegram measures offsets in UTF-16 units, as do textarea selections."""
+    if not spans:
+        return msg.replace("{이름}", name), []
+    invalid = "커스텀 이모티콘 위치가 바뀌었습니다. 이모티콘을 다시 선택하세요."
+    require(
+        isinstance(spans, list) and len(spans) <= 100,
+        "커스텀 이모티콘은 문구당 100개까지 넣을 수 있습니다.",
+    )
+    raw = msg.encode("utf-16-le")
+    parts = []
+    result = []
+    cursor = units = 0
+    for mark in spans:
+        require(isinstance(mark, list) and len(mark) == 3, invalid)
+        start, alt, key = mark
+        require(
+            type(start) is int
+            and cursor <= start <= len(raw) // 2
+            and isinstance(alt, str)
+            and 0 < len(alt) <= 32
+            and isinstance(key, str)
+            and re.fullmatch(r"-?[0-9]{1,20}", key),
+            invalid,
+        )
+        data = alt.encode("utf-16-le")
+        require(raw[2 * start : 2 * start + len(data)] == data, invalid)
+        try:
+            piece = (
+                raw[cursor * 2 : start * 2].decode("utf-16-le").replace("{이름}", name)
+            )
+        except UnicodeDecodeError:
+            raise Notice(invalid) from None
+        units += len(piece.encode("utf-16-le")) // 2
+        result.append([units, alt, key])
+        parts.extend([piece, alt])
+        cursor = start + len(data) // 2
+        units += len(data) // 2
+    parts.append(raw[2 * cursor :].decode("utf-16-le").replace("{이름}", name))
+    return "".join(parts), result
+
+
+def parse(text, template, *, draft=False, custom=None):
+    custom = custom or {}
+    require(isinstance(custom, dict), "이모티콘을 다시 확인하세요.")
     require(isinstance(template, str), "문구를 확인하세요.")
     template = clean(template)
     records = grid_records(text)
@@ -244,10 +290,10 @@ def parse(text, template, *, draft=False):
         require(
             len(msg) <= 20000, "너무 긴 문구가 있습니다. 최대 4,096자로 줄여 주세요."
         )
-        body = msg.replace("{이름}", name) if "{이름}" in msg else msg
+        body, marks = expand(msg, name, custom.get(str(idx) if override else "0"))
         if len(body) > 4096:
             body = body[:4097]
-        r = Row(idx, name, raw, num, body)
+        r = Row(idx, name, raw, num, body, custom=marks if len(body) <= 4096 else [])
         if normalize(name):
             r.mark(
                 "입력 오류",
@@ -274,7 +320,7 @@ def parse(text, template, *, draft=False):
     return rows
 
 
-def draft_preview(text, body, index):
+def draft_preview(text, body, index, custom=None):
     if text == [] or isinstance(text, str) and not text.strip():
         return {
             "count": 0,
@@ -284,7 +330,7 @@ def draft_preview(text, body, index):
             "index": 0,
             "row": None,
         }
-    rows = parse(text, body, draft=True)
+    rows = parse(text, body, draft=True, custom=custom)
     i = max(0, min(index, len(rows) - 1))
     return {
         "count": len(rows),

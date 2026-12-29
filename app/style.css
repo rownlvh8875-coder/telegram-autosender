@@ -2149,3 +2149,366 @@ main.shell {
     padding: 19px;
   }
 }
+
+/* Inline emoji controls and local palette */
+.insertTools,
+#emojiQuick,
+.emojiTabs,
+#emojiGroups {
+  display: flex;
+  align-items: center;
+}
+.insertTools {
+  gap: 7px;
+}
+#emoticons {
+  background: #fff4d9;
+  color: #915710;
+}
+#emoticons:hover {
+  background: #ffe8af;
+  color: #77430d;
+}
+#emoticons i svg {
+  width: 17px;
+  height: 17px;
+}
+#emojiQuick {
+  gap: 1px;
+  border-left: 1px solid #e2e9f4;
+  padding-left: 7px;
+  margin-left: 3px;
+}
+.quickEmoji,
+#emojiGroups button,
+.emojiTile,
+#emojiTone {
+  font-family: 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', 'Malgun Gothic', sans-serif;
+  font-weight: 400;
+}
+.quickEmoji {
+  min-height: 30px;
+  height: 30px;
+  width: 31px;
+  font-size: 19px;
+  padding: 0;
+}
+#grid td.individual {
+  position: relative;
+}
+#grid .rowEmoji {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #7d93b7;
+  width: 26px;
+  min-height: 26px;
+  z-index: 0;
+}
+#grid .rowEmoji svg {
+  width: 17px;
+  height: 17px;
+}
+#grid .picked .rowEmoji,
+#grid .rowEmoji:hover {
+  color: #1966e4;
+}
+#grid td.individual textarea {
+  padding-right: 4px;
+  width: calc(100% - 31px);
+}
+#emojiDialog {
+  width: min(470px, 95vw);
+  max-height: 95vh;
+  padding: 20px 22px;
+  overflow: auto;
+}
+#emojiDialog .emojiHead {
+  margin-bottom: 14px;
+}
+#emojiTitle i {
+  color: #df8608;
+}
+#emojiTitle i svg {
+  height: 24px;
+  width: 24px;
+}
+#emojiTarget {
+  background: #eaf2ff;
+  padding: 4px 9px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: #2756b6;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.emojiTabs {
+  background: #eff3fb;
+  border-radius: 11px;
+  padding: 4px;
+  gap: 3px;
+  margin-bottom: 13px;
+}
+.emojiTabs button {
+  flex: 1;
+  min-height: 34px;
+  font-size: 14px;
+  color: #506181;
+  padding: 5px 8px;
+}
+.emojiTabs button[aria-pressed='true'] {
+  color: #115fe3;
+  background: white;
+  box-shadow: 0 2px 6px #15357017;
+}
+.emojiTabs i svg {
+  width: 16px;
+  height: 16px;
+}
+#emojiFilters .search {
+  display: flex;
+  margin: 0;
+  padding: 0 11px;
+  height: 39px;
+  flex: 1;
+  min-width: 0;
+  color: #5a7194;
+}
+#emojiFilters input {
+  font-weight: 400;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  outline: none;
+  font-size: 14px;
+  color: #142947;
+}
+#emojiDialog select {
+  background: white;
+  border: 1px solid #d5dfed;
+  border-radius: 10px;
+  font-size: 14px;
+  height: 39px;
+  padding: 0 9px;
+  cursor: pointer;
+  color: var(--fg);
+}
+#emojiTone {
+  width: 105px;
+}
+#emojiGroups {
+  margin: 9px 0 5px;
+  justify-content: space-between;
+}
+#emojiGroups button {
+  color: inherit;
+  font-size: 20px;
+  flex: 1;
+  min-height: 36px;
+  padding: 0;
+  max-width: 38px;
+}
+#emojiGroups button[aria-pressed='true'] {
+  background: #ddecff;
+  box-shadow: inset 0 -2px #2771f5;
+}
+#emojiTiles {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-content: start;
+  overflow: auto;
+  height: clamp(180px, 35vh, 320px);
+  border-block: 1px solid #e4ebf6;
+  scrollbar-width: thin;
+  scrollbar-color: #b2c4dd transparent;
+  padding: 4px 0 8px;
+}
+.emojiSection {
+  grid-column: 1/-1;
+  padding: 8px 3px;
+  color: #506482;
+  font-weight: 600;
+  font-size: 13px;
+}
+.emojiTile {
+  font-size: 27px;
+  line-height: 1;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  width: 100%;
+  padding: 0;
+  position: relative;
+}
+.emojiTile.variants:after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border-width: 0 0 5px 5px;
+  border-style: solid;
+  border-color: transparent transparent #98a8c1 transparent;
+}
+.emojiTile:hover:enabled,
+.quickEmoji:hover:enabled {
+  transform: scale(1.09);
+  background: #e9f2ff;
+  color: inherit;
+}
+#emojiDialog button:focus-visible {
+  outline-offset: -2px;
+}
+#emojiDialog .emojiBottom {
+  padding-top: 12px;
+}
+#emojiSample {
+  flex: 1;
+  min-width: 0;
+  max-height: 62px;
+  overflow: auto;
+  line-height: 23px;
+  white-space: pre-wrap;
+  font-size: 14px;
+  padding: 7px 9px;
+  color: #304765;
+  overflow-wrap: anywhere;
+  border-radius: 8px;
+  background: #f2f6fc;
+}
+#emojiUndo {
+  color: #3b6ec2;
+}
+#emojiDone {
+  min-height: 36px;
+  padding: 6px 24px;
+}
+.emojiBottom > .row:last-child {
+  margin-top: 12px;
+}
+#emojiFeedback {
+  font-size: 13px;
+  color: var(--muted);
+}
+#emojiFeedback.warn {
+  color: #b22525;
+}
+#telegramFilters p {
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+#emojiPack {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 8px;
+}
+#emojiTiles.customTiles {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding-top: 10px;
+}
+#emojiTiles .packHint {
+  font-size: 14px;
+  text-align: center;
+  grid-column: 1/-1;
+  margin: 40px 25px 16px;
+}
+#emojiLogin {
+  grid-column: 1/-1;
+  justify-self: center;
+}
+#emojiTiles.customTiles .emojiTile {
+  height: 64px;
+  min-height: 64px;
+}
+.emojiTile img {
+  width: 74%;
+  height: 74%;
+  object-fit: contain;
+}
+.emojiTile:disabled::after {
+  content: '';
+  width: 10px;
+  height: 9px;
+  border-radius: 2px;
+  background: #385379;
+  position: absolute;
+  bottom: 6px;
+  right: 6px;
+}
+.emojiTile:disabled::before {
+  content: '';
+  position: absolute;
+  width: 6px;
+  height: 7px;
+  border: 2px solid #385379;
+  box-sizing: border-box;
+  bottom: 13px;
+  right: 8px;
+  border-radius: 5px 5px 0 0;
+}
+.inTextEmoji {
+  display: inline-flex;
+  vertical-align: middle;
+  font-weight: 400;
+  align-items: center;
+  justify-content: center;
+  height: 1.55em;
+  min-width: 1.55em;
+  border-radius: 5px;
+  background: #dbeaff;
+  line-height: 1;
+}
+.inTextEmoji img {
+  width: 1.55em;
+  height: 1.55em;
+  object-fit: contain;
+}
+@media (max-width: 660px) {
+  #emojiQuick {
+    display: none;
+  }
+  #emojiDialog {
+    padding: 16px;
+  }
+  .token,
+  #emoticons {
+    padding: 4px 7px;
+    gap: 3px;
+  }
+  #emojiGroups button {
+    font-size: 18px;
+  }
+  .emojiTile {
+    font-size: 23px;
+    min-height: 40px;
+    height: 40px;
+  }
+  .field .fieldbar {
+    padding-inline: 8px;
+  }
+  .insertTools {
+    gap: 4px;
+  }
+}
+@media (max-width: 380px) {
+  #emojiTiles {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+  #emojiGroups button {
+    font-size: 16px;
+  }
+  #emojiDialog .emojiTabs button {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .field .fieldbar {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .insertTools button.token {
+    font-size: 11px;
+    padding: 3px 5px;
+  }
+}

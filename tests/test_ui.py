@@ -70,7 +70,7 @@ def grid_tests(p):
     expect(p.locator("#warning")).to_contain_text("api_hash")
     p.click("#authdialog button.icon")
     p.click("#updates")
-    expect(p.locator("#versionText")).to_contain_text("v1.3.0")
+    expect(p.locator("#versionText")).to_contain_text("v1.4.0")
     expect(p.locator("#installUpdate")).to_be_hidden()
     calls = []
 
@@ -92,7 +92,7 @@ def grid_tests(p):
                 content_type="application/json",
                 body=json.dumps(
                     {
-                        "current": "v1.3.0",
+                        "current": "v1.4.0",
                         "available": "v9.9.9",
                         "automatic": False,
                         "portable": True,
@@ -158,6 +158,74 @@ def grid_tests(p):
     )
 
 
+def emoji_tests(p, auth):
+    body = p.locator("#body")
+    p.get_by_label("1행 이름", exact=True).fill("별")
+    p.get_by_label("1행 전화번호", exact=True).fill("01000000000")
+    p.get_by_label("2행 전화번호", exact=True).fill("01000000002")
+    body.fill("  {이름}님!")
+    p.locator(".quickEmoji").first.click()
+    expect(body).to_have_value("  {이름}님!😊")
+    body.evaluate("(el)=>el.setSelectionRange(7,8)")
+    p.click("#emoticons")
+    expect(p.locator("#emojiSearch")).to_be_focused()
+    p.fill("#emojiSearch", "축하")
+    expect(p.locator(".emojiSection")).to_contain_text("검색 결과")
+    p.locator("#emojiTiles .emojiTile").filter(has_text="🎉").first.click()
+    expect(body).to_have_value("  {이름}님🎉😊")
+    p.click("#emojiUndo")
+    expect(body).to_have_value("  {이름}님!😊")
+    p.select_option("#emojiTone", "3")
+    p.fill("#emojiSearch", "확인")
+    p.locator("#emojiTiles .emojiTile").filter(has_text="👍🏽").first.click()
+    expect(body).to_have_value("  {이름}님👍🏽😊")
+    p.click("#emojiTelegram")
+    if auth:
+        expect(p.locator("#emojiPack")).to_have_value("710")
+        expect(p.locator("#emojiTiles .emojiTile").nth(1)).to_be_disabled()
+        p.locator("#emojiTiles .emojiTile").first.click()
+        expect(p.locator("#emojiSample .inTextEmoji")).to_have_text("🎉")
+    else:
+        expect(p.locator("#emojiLogin")).to_be_visible()
+    p.click("#emojiDone")
+    expect(body).to_be_focused()
+    body.press("Home")
+    p.keyboard.insert_text("  📢")
+    if auth:
+        expect(p.locator("#bubble .inTextEmoji")).to_have_text("🎉")
+    field = p.get_by_label("2행 개별 문구", exact=True)
+    field.fill("  별도 ")
+    p.get_by_label("2행 이모티콘", exact=True).click()
+    expect(p.locator("#emojiTarget")).to_contain_text("2행")
+    if auth:
+        p.click("#emojiTelegram")
+    else:
+        expect(p.locator("#emojiTiles")).to_contain_text("최근 사용")
+    p.locator("#emojiTiles .emojiTile").first.click()
+    p.click("#emojiDone")
+    expect(field).to_have_value("  별도 🎉" if auth else "  별도 👍🏽")
+    p.click("#preview")
+    expect(p.locator("#total")).to_have_text("2")
+    if auth:
+        expect(p.locator("#items .inTextEmoji")).to_have_count(2)
+        p.reload(wait_until="networkidle")
+        p.click("#edit")
+        field.focus()
+        expect(p.locator("#bubble")).to_have_text("별도 🎉")
+        expect(p.locator("#bubble .inTextEmoji")).to_have_count(1)
+        field.press("End")
+        field.press("Backspace")
+        expect(p.locator("#bubble")).to_have_text("별도")
+        expect(p.locator("#bubble .inTextEmoji")).to_have_count(0)
+        p.click("#preview")
+        expect(p.locator("#items .inTextEmoji")).to_have_count(1)
+    p.click("#edit")
+    p.click("#empty")
+    p.click("#yesBtn")
+    expect(p.locator("#rcount")).to_have_text("0명")
+    print("PASS emoji palette, selection, undo, personalization and per-row editing")
+
+
 def scenario(browser, auth):
     svc, url = server(auth)
     try:
@@ -185,6 +253,7 @@ def scenario(browser, auth):
         for width, height in [(390, 830), (915, 720), (1440, 900), (1366, 768)]:
             p.set_viewport_size({"width": width, "height": height})
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+        emoji_tests(p, auth)
         if not auth:
             grid_tests(p)
         p.click("#presets")
