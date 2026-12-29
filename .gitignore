@@ -1,0 +1,31 @@
+# Local runtime, virtual environments and build outputs
+/runtime/
+/dist/
+/build/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.zip
+*.whl
+
+# Never commit login credentials, session data or recipients
+.env*
+*.session*
+*.dat
+*.new
+*.pem
+*.key
+*.log
+*.xls*
+*.csv
+*.tsv
+*contacts*.txt
+*연락처*.txt
+*명단*.txt
+*수신자*.txt
+*결과*.txt
+*.local.*
+.DS_Store
+Thumbs.db
