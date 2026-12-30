@@ -40,7 +40,7 @@ function updateCenter() {
       const result = await api('update_check');
       render(result, true);
       if (background && result.available)
-        alertUser('새 버전 ' + result.available + '이 있습니다. 상단 업데이트에서 설치하세요.');
+        alertUser('새 버전 ' + result.available + '이 있습니다. 업데이트 메뉴에서 설치하세요.');
     } catch (e) {
       data.available = '';
       status(e.message, true);

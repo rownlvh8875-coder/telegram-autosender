@@ -67,7 +67,7 @@ def build_deps(runtime, cache=None):
 def full_build(cache):
     out = ROOT / "dist"
     out.mkdir(exist_ok=True)
-    target = out / "OneByOne_2.0.0_Windows_x64.zip"
+    target = out / "SendWing_2.1.0_Windows_x64.zip"
     with TemporaryDirectory(dir=out) as temp:
         runtime = Path(temp) / "runtime"
         with zipfile.ZipFile(fetch(PYTHON, PYTHON_HASH, cache)) as python:
@@ -75,7 +75,7 @@ def full_build(cache):
         build_deps(runtime, cache)
         with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=7) as z:
             for path in sorted(runtime.iterdir()):
-                z.write(path, "OneByOne/runtime/" + path.name)
+                z.write(path, "SendWing/runtime/" + path.name)
             for path in [
                 ROOT / "Start.cmd",
                 ROOT / "사용안내.txt",
@@ -89,12 +89,13 @@ def full_build(cache):
                     ".json",
                     ".css",
                     ".html",
+                    ".svg",
                 ):
                     continue
                 data = path.read_bytes()
                 if path.suffix in (".cmd", ".txt"):
                     data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-                z.writestr("OneByOne/" + path.relative_to(ROOT).as_posix(), data)
+                z.writestr("SendWing/" + path.relative_to(ROOT).as_posix(), data)
     with zipfile.ZipFile(target) as built:
         if built.testzip():
             raise ValueError("Corrupt ZIP")

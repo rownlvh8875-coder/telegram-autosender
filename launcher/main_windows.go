@@ -1,4 +1,4 @@
-// One by One portable Windows launcher. The embedded tree contains only the
+// SendWing portable Windows launcher. The embedded tree contains only the
 // reviewed app, pinned Python runtime, licenses and locally bundled libraries.
 package main
 
@@ -55,7 +55,7 @@ func unpack(dest string) error {
 }
 
 func run(test bool) error {
-	dir, err := os.MkdirTemp("", "OneByOne-")
+	dir, err := os.MkdirTemp("", "SendWing-")
 	if err != nil {
 		return err
 	}
@@ -90,7 +90,7 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 		} else {
 			msg := "프로그램을 시작하거나 실행하는 중 문제가 발생했습니다.\n개인 폴더에서 다시 실행하고, 문제가 계속되면 최신 릴리스를 다시 받으세요.\n\n" + strings.ReplaceAll(err.Error(), "\x00", "")
-			title, _ := syscall.UTF16PtrFromString("한 명씩")
+			title, _ := syscall.UTF16PtrFromString("SendWing")
 			body, _ := syscall.UTF16PtrFromString(msg)
 			syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW").Call(0, uintptr(unsafe.Pointer(body)), uintptr(unsafe.Pointer(title)), 0x10)
 		}

@@ -5,35 +5,6 @@
   background: #f0f3fa;
   --line: #dfe5f2;
 }
-.shell {
-  width: min(1500px, 95%);
-}
-.brand .vmark {
-  font-size: 11px;
-  color: #3753bd;
-  background: #e9efff;
-  letter-spacing: 0.015em;
-  font-weight: 750;
-  border-radius: 6px;
-  padding: 2px 6px;
-  margin-left: -4px;
-}
-.heading:before {
-  background:
-    radial-gradient(ellipse at 82% 4%, #159bd6, transparent 49%),
-    linear-gradient(119deg, #132150 3%, #293fbd 51%, #1979d3);
-}
-.heading .group {
-  gap: 9px;
-}
-.heading #theme {
-  width: 38px;
-  padding: 0;
-}
-.route {
-  right: 17%;
-  height: 94%;
-}
 .card {
   box-shadow:
     0 3px 6px #24377005,
@@ -358,16 +329,6 @@ p.lineError:not(:empty),
 .shielded body > :not(#locked) {
   visibility: hidden !important;
 }
-.lockBadge {
-  display: grid;
-  width: 50px;
-  height: 50px;
-  margin: 0 auto 14px;
-  place-items: center;
-  background: #e9f3ff;
-  color: #225ee0;
-  border-radius: 16px;
-}
 #locked h2 {
   justify-content: center;
 }
@@ -395,17 +356,11 @@ p.lineError:not(:empty),
   .columns {
     grid-template-columns: minmax(0, 1fr) clamp(332px, 28vw, 419px);
   }
-  nav {
-    left: 45%;
-  }
   .monitor {
     padding-inline: 17px;
   }
   .editor {
     padding-inline: 18px;
-  }
-  .heading {
-    height: clamp(88px, 11vh, 118px);
   }
   .monitor h2,
   .editor h2 {
@@ -417,9 +372,6 @@ p.lineError:not(:empty),
   .monitor #index {
     min-width: 35px;
   }
-  .bar {
-    min-height: 64px;
-  }
   #draftNote {
     font-size: 13px;
   }
@@ -428,9 +380,6 @@ p.lineError:not(:empty),
   }
 }
 @media (min-width: 981px) and (max-width: 1230px) {
-  .shell {
-    width: 97%;
-  }
   .columns {
     grid-template-columns: minmax(0, 1fr) 315px;
     gap: 12px;
@@ -450,19 +399,6 @@ p.lineError:not(:empty),
   .monitor h2 {
     font-size: 15px;
   }
-  nav {
-    left: 42%;
-    gap: 4px;
-  }
-  .bar .tools {
-    gap: 2px;
-  }
-  .tools .icon {
-    width: 30px;
-  }
-  #updates span {
-    display: none;
-  }
   #emojiQuick {
     display: none;
   }
@@ -473,14 +409,8 @@ p.lineError:not(:empty),
   .inputTools {
     flex-wrap: wrap;
   }
-  .heading .group {
-    flex-shrink: 0;
-  }
   #grid {
     min-width: 820px;
-  }
-  .bar .tools {
-    gap: 1px;
   }
 }
 @media (max-width: 740px) {
@@ -510,18 +440,6 @@ p.lineError:not(:empty),
     font-size: 12px;
     padding: 4px 6px;
   }
-  .tools .icon {
-    width: 29px;
-  }
-  .heading .group {
-    gap: 3px;
-  }
-  .heading h1 {
-    font-size: 22px;
-  }
-  .heading #theme {
-    width: 29px;
-  }
   #lockNow,
   #empty {
     padding-inline: 7px;
@@ -529,44 +447,14 @@ p.lineError:not(:empty),
   .editor h2 {
     font-size: 16px;
   }
-  .heading p {
-    font-size: 12px;
-  }
   #grid .remove {
     width: 26px;
   }
   .introTitle {
     min-width: 0;
   }
-  .brand {
-    gap: 5px;
-    font-size: 17px;
-  }
-  .brand svg {
-    width: 30px;
-  }
   .writeHead .group {
     flex-wrap: wrap;
-  }
-}
-@media (max-width: 400px) {
-  #account {
-    max-width: 91px;
-  }
-  #account #who {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .tools #account {
-    padding-inline: 5px;
-    margin-right: 0;
-  }
-  .tools #account i {
-    display: none;
-  }
-  .tools #updates {
-    margin-right: 0;
   }
 }
 :root.dark {
@@ -727,7 +615,6 @@ p.lineError:not(:empty),
   background: #124138;
 }
 .dark .emojiTabs button[aria-pressed='true'],
-.dark nav button.current,
 .dark #counts button.active {
   background: #294986;
   color: white;
@@ -740,8 +627,7 @@ p.lineError:not(:empty),
 .dark .inTextEmoji img {
   background: transparent;
 }
-.dark .primary,
-.dark .heading .quiet {
+.dark .primary {
   color: white;
 }
 .dark :is(.heading .quiet) {

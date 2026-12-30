@@ -70,7 +70,7 @@ def grid_tests(p):
     expect(p.locator("#warning")).to_contain_text("api_hash")
     p.click("#authdialog button.icon")
     p.click("#updates")
-    expect(p.locator("#versionText")).to_contain_text("v2.0.0")
+    expect(p.locator("#versionText")).to_contain_text("v2.1.0")
     expect(p.locator("#installUpdate")).to_be_hidden()
     calls = []
 
@@ -92,7 +92,7 @@ def grid_tests(p):
                 content_type="application/json",
                 body=json.dumps(
                     {
-                        "current": "v2.0.0",
+                        "current": "v2.1.0",
                         "available": "v9.9.9",
                         "automatic": False,
                         "portable": True,
@@ -264,6 +264,8 @@ def workspace_tests(p):
         {"name": "sample.txt", "mimeType": "text/plain", "buffer": b"abc"}
     )
     expect(p.locator("#fileSummary")).to_contain_text("sample.txt")
+    expect(p.locator("#filePreview")).to_be_visible()
+    expect(p.locator("#filePreview")).to_contain_text("sample.txt")
     p.click("#preview")
     expect(p.locator("#reviewNote")).to_contain_text("sample.txt")
     p.click("#testSend")
@@ -362,9 +364,34 @@ def scenario(browser, auth):
         errs = []
         p.on("pageerror", lambda err: errs.append(str(err)))
         p.goto(url, wait_until="networkidle")
-        for width, height in [(390, 830), (915, 720), (1440, 900), (1366, 768)]:
+        expect(p).to_have_title(re.compile("SendWing"))
+        expect(p.locator("#rail .brand")).to_contain_text("SendWing")
+        expect(p.locator("link[rel=icon]")).to_have_attribute("href", "/sendwing.svg")
+        assert p.locator(".brand img, #sky img").evaluate_all(
+            "(imgs) => imgs.length === 2 && imgs.every(i => i.complete && i.naturalWidth > 0)"
+        )
+        for width, height in [
+            (320, 800),
+            (390, 830),
+            (915, 720),
+            (981, 768),
+            (1024, 768),
+            (1280, 720),
+            (1440, 900),
+            (1920, 1080),
+            (1366, 768),
+        ]:
             p.set_viewport_size({"width": width, "height": height})
             assert p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            if width >= 981:
+                assert p.evaluate(
+                    """() => {
+                        const box = id => document.getElementById(id).getBoundingClientRect();
+                        return box('preview').bottom <= innerHeight &&
+                            box('rail').right < box('compose').left &&
+                            box('grid').width <= box('gridScroll').width + 1;
+                    }"""
+                ), (width, height)
         emoji_tests(p, auth)
         if not auth:
             grid_tests(p)

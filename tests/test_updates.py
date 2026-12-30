@@ -21,7 +21,7 @@ IMAGE = (
     + b"\x0b\x02"
 )
 ASSET = dict(
-    name="OneByOne.exe",
+    name="SendWing.exe",
     size=len(IMAGE),
     digest="sha256:" + u.sha(IMAGE),
     id=37,
@@ -60,6 +60,7 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         for fields in (
             dict(state="pending"),
             dict(name="installer.exe"),
+            dict(name="OneByOne.exe"),
             dict(size=u.LIMIT + 1),
             dict(id="../../"),
             dict(digest=None),
@@ -67,6 +68,10 @@ class UpdateTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.assertRaises(Notice):
                 u.release({**RELEASE, "assets": [{**ASSET, **fields}]})
+
+    def test_legacy_alias(self):
+        legacy = {**ASSET, "name": "OneByOne.exe", "id": 72}
+        self.assertEqual(u.release({**RELEASE, "assets": [legacy, ASSET]}), self.info)
 
     def test_redirects(self):
         redir = u.ReleaseRedirect()

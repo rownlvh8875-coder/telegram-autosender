@@ -136,7 +136,7 @@ function contactTable() {
         if (j === 2) field.rows = 1;
         field.value = row[j];
         if (i === 0 && j !== 6)
-          field.placeholder = ['이름', '010-0000-0000', '공통 문구 사용', '회사명', '직급', '그룹'][j];
+          field.placeholder = ['이름', '010-0000-0000', '공통 문구', '회사명', '직급', '그룹'][j];
         field.onfocus = () => select(i);
         field.oninput = () => {
           row[j] = field.value;

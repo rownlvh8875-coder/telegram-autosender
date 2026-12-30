@@ -15,7 +15,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from contacts import Notice, require
 
-VERSION = "v2.0.0"
+VERSION = "v2.1.0"
 REPO = "rownlvh8875-coder/telegram-autosender"
 API = f"https://api.github.com/repos/{REPO}/releases"
 CDN = {
@@ -56,7 +56,7 @@ def release(data):
     items = [
         a
         for a in data["assets"]
-        if a.get("name") == "OneByOne.exe" and a.get("state") == "uploaded"
+        if a.get("name") == "SendWing.exe" and a.get("state") == "uploaded"
     ]
     require(len(items) == 1, "새 버전의 실행 파일이 아직 준비되지 않았습니다.")
     item = items[0]
@@ -94,7 +94,7 @@ def get(path, *, asset=False, limit=1024 * 1024):
     req = Request(
         API + path,
         headers={
-            "User-Agent": "OneByOne-Windows/" + VERSION,
+            "User-Agent": "SendWing-Windows/" + VERSION,
             "Accept": "application/octet-stream"
             if asset
             else "application/vnd.github+json",
@@ -144,7 +144,7 @@ def swap(exe, original, data, info):
     )
     # Stage on the same volume, preserve the old image and never overwrite an
     # unrelated file. On Windows rename fails if the destination already exists.
-    fd, name = tempfile.mkstemp(dir=exe.parent, prefix="OneByOne-", suffix=".tmp")
+    fd, name = tempfile.mkstemp(dir=exe.parent, prefix="SendWing-", suffix=".tmp")
     stage = Path(name)
     try:
         with os.fdopen(fd, "wb") as f:

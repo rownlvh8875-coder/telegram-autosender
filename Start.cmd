@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-title One by One
+title SendWing
 pushd "%~dp0" || exit /b 1
 if not exist "app\start.py" goto missing
 if not exist "runtime\python.exe" goto setup

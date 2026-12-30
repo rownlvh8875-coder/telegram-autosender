@@ -2,7 +2,7 @@ name: Publish Windows EXE
 on:
   push:
     branches: [main]
-    paths: ['release/v2.0.0.md']
+    paths: ['release/v2.1.0.md']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,22 +30,27 @@ jobs:
       - name: Validate EXE on Windows without signing in
         shell: pwsh
         run: |
-          Copy-Item .\dist\OneByOne.exe .\dist\Running.exe
+          $meta = (Get-Item .\dist\SendWing.exe).VersionInfo
+          if ($meta.ProductName -ne "SendWing" -or $meta.OriginalFilename -ne "SendWing.exe") { throw "Wrong product metadata" }
+          if ((Get-FileHash dist/OneByOne.exe).Hash -ne (Get-FileHash dist/SendWing.exe).Hash) { throw "Legacy alias mismatch" }
+          Copy-Item .\dist\SendWing.exe .\dist\Running.exe
           $process = Start-Process -FilePath .\dist\Running.exe -ArgumentList '--self-test' -PassThru
           # Exercise the in-use file rename needed by the updater, on a disposable copy.
           Rename-Item .\dist\Running.exe -NewName Running.bak
-          Copy-Item .\dist\OneByOne.exe .\dist\Running.exe
+          Copy-Item .\dist\SendWing.exe .\dist\Running.exe
           if (!$process.WaitForExit(90000)) { throw 'EXE smoke test timed out' }
           if ($process.ExitCode -ne 0) { throw "Smoke test failed with exit code $($process.ExitCode)" }
-          Get-FileHash -Path .\dist\OneByOne.exe -Algorithm SHA256
+          Get-FileHash -Path .\dist\SendWing.exe -Algorithm SHA256
       - name: Publish release and check uploaded asset
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create v2.0.0 dist/OneByOne.exe dist/SHA256SUMS.txt --title "한 명씩 2.0.0 · Windows x64" --notes-file release/v2.0.0.md --target "$env:GITHUB_SHA"
+          gh release create v2.1.0 dist/SendWing.exe dist/OneByOne.exe dist/SHA256SUMS.txt --title "SendWing 2.1.0 · Windows x64" --notes-file release/v2.1.0.md --target "$env:GITHUB_SHA"
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed' }
-          gh release download v2.0.0 -p OneByOne.exe --dir checked
+          gh release download v2.1.0 -p '*.exe' --dir checked
           if ($LASTEXITCODE -ne 0) { throw 'Asset download failed' }
-          if ((Get-FileHash checked/OneByOne.exe).Hash -ne (Get-FileHash dist/OneByOne.exe).Hash) { throw 'Asset digest mismatch' }
-          gh release view v2.0.0 --json tagName,url,assets
+          foreach ($asset in @("SendWing.exe", "OneByOne.exe")) {
+            if ((Get-FileHash "checked/$asset").Hash -ne (Get-FileHash dist/SendWing.exe).Hash) { throw 'Asset digest mismatch' }
+          }
+          gh release view v2.1.0 --json tagName,url,assets

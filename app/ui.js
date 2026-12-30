@@ -1,6 +1,15 @@
 'use strict';
 const $ = (id) => document.getElementById(id);
 const paths = {
+  compose: 'M13 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-7M18 3l3 3-10 10-4 1 1-4zM16 5l3 3',
+  checkUser:
+    'M15 20v-1.4a4.6 4.6 0 0 0-4.6-4.6H7a4.6 4.6 0 0 0-4.6 4.6V20M9 3a4 4 0 1 1 0 8 4 4 0 1 1 0-8M15 10l2.5 2.5 4.5-5',
+  chart: 'M4 3v15a2 2 0 0 0 2 2h15M9 15v-4m5 4V6m5 9V9',
+  gear: 'M9 4 10 2h4l1 2 2 1 2-.2 2 3.5-1.2 1.8v3.8l1.2 1.8-2 3.5-2-.2-2 1-1 2h-4l-1-2-2-1-2 .2-2-3.5 1.2-1.8v-3.8L3 8.3l2-3.5 2 .2ZM12 8.4a3.6 3.6 0 1 1 0 7.2 3.6 3.6 0 1 1 0-7.2',
+  document: 'M14 3H5v18h14V8l-5-5v5h5M9 12h6m-6 4h5',
+  stack: 'M3 7l9-4 9 4-9 4zM3 12l9 4 9-4M3 17l9 4 9-4',
+  warning: 'M11 4a1.2 1.2 0 0 1 2 0l9 15q.6 1.5-1 1.5H3q-1.6 0-1-1.5zM12 9v4m0 3v.1',
+
   settings:
     'M3 6h7m4 0h7M3 12h2m4 0h12M3 18h12m4 0h2 M14 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M9 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M19 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   moon: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
@@ -164,7 +173,7 @@ function renderDraft(d) {
     'recipient',
     r ? [r.company, r.name || '이름 없음', r.title].filter(Boolean).join(' ') : '받는 사람',
   );
-  text('rphone', r?.phone ? desk.hide(r.phone) : '개인 대화');
+  text('rphone', r?.phone ? desk.hide(r.phone) : '연락처를 입력하세요');
   desk.meta(r);
   $('avatar').classList.toggle('filled', !!r?.name);
   if (r?.name) text('avatar', Array.from(r.name)[0]);
@@ -173,16 +182,13 @@ function renderDraft(d) {
     icon(el, 'user');
     $('avatar').replaceChildren(el);
   }
-  show('sky', !sample);
-  show('messageView', !!sample);
+  show('sky', !sample && !desk.file());
+  show('messageView', !!sample || !!desk.file());
   emoji.render($('bubble'), sample, r ? r.custom : emoji.data([])[0]);
   text('time', new Date().toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }));
   $('messageView').scrollTop = 0;
   $('draftNote').classList.toggle('warn', !!r && r.state !== '조회 전');
-  text(
-    'draftNote',
-    r && r.state !== '조회 전' ? r.note : '다음 단계에서 명단을 확인한 후 전송할 수 있습니다.',
-  );
+  text('draftNote', r && r.state !== '조회 전' ? r.note : '명단을 확인한 뒤 전송할 수 있습니다.');
   grid.validate(d);
 }
 function edit(changed = true) {
@@ -221,7 +227,7 @@ function go(target) {
     'sub',
     [
       '',
-      '연락처와 메시지를 입력하고 사람별 미리보기를 확인하세요.',
+      '연락처를 입력하고 받는 사람별로 메시지를 확인하세요.',
       '전화번호를 조회한 뒤, 표시 이름과 문구를 대조하고 보낼 사람을 선택하세요.',
       '전송 내역과 추가 연락이 필요한 대상을 확인하세요.',
     ][step],
@@ -358,6 +364,13 @@ function drawRows() {
     const subset = model.rows.filter(predicate),
       item = node('button', label, key === filter ? 'active' : '');
     item.setAttribute('aria-pressed', key === filter);
+    item.dataset.kind = key;
+    const symbol = node('i');
+    icon(
+      symbol,
+      { all: 'stack', good: 'checkUser', sent: 'send', issues: 'warning', skipped: 'stop' }[key],
+    );
+    item.prepend(symbol);
     const n = node('strong', subset.length);
     n.id = id;
     item.append(n);

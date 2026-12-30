@@ -2,19 +2,19 @@
   "RT_GROUP_ICON": {"APP": {"0000": ["icon.png"]}},
   "RT_MANIFEST": {
     "#1": {"0409":{
-      "identity": {"name":"OneByOne.Desktop","version":"2.0.0.0"},
-      "description":"한 명씩",
+      "identity": {"name":"SendWing.Desktop","version":"2.1.0.0"},
+      "description":"SendWing",
       "minimum-os":"win10","execution-level":"as invoker",
       "dpi-awareness":"system","long-path-aware":true
     }}
   },
   "RT_VERSION":{
     "#1":{"0000":{
-      "fixed":{"file_version":"2.0.0.0","product_version":"2.0.0.0"},
+      "fixed":{"file_version":"2.1.0.0","product_version":"2.1.0.0"},
       "info":{"0412":{
-        "FileDescription":"한 명씩 · 텔레그램 개별 전송 도우미",
-        "FileVersion":"2.0.0","InternalName":"OneByOne",
-        "OriginalFilename":"OneByOne.exe","ProductName":"한 명씩","ProductVersion":"2.0.0"
+        "FileDescription":"SendWing · 텔레그램 개별 전송 도우미",
+        "FileVersion":"2.1.0","InternalName":"SendWing",
+        "OriginalFilename":"SendWing.exe","ProductName":"SendWing","ProductVersion":"2.1.0"
       }}
     }}
   }

@@ -26,6 +26,10 @@ from vault import Vault, storage_root
 
 HERE = Path(__file__).resolve().parent
 STATIC = {
+    "/sendwing.svg": ("sendwing.svg", "image/svg+xml"),
+    "/airmail.svg": ("airmail.svg", "image/svg+xml"),
+    "/horizon.svg": ("horizon.svg", "image/svg+xml"),
+    "/sendwing.css": ("sendwing.css", "text/css; charset=utf-8"),
     "/": ("index.html", "text/html; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
     "/desk.js": ("desk.js", "text/javascript; charset=utf-8"),
@@ -220,14 +224,14 @@ class Local(ThreadingHTTPServer):
                 None,
                 "브라우저 주소창에 다음 주소를 입력하세요. 다른 사람에게 공유하지 마세요.\n\n"
                 + self.url,
-                "한 명씩",
+                "SendWing",
                 0x40,
             )
 
     async def run(self):
         threading.Thread(target=self.serve_forever, daemon=True).start()
         if "--portable" not in sys.argv:
-            print("\n  한 명씩   |   텔레그램 개별 전송 도우미\n")
+            print("\n  SendWing   |   텔레그램 개별 전송 도우미\n")
             print(
                 "  사용 중 이 창을 열어 두세요. 전용 주소를 다른 사람과 공유하지 마세요."
             )
@@ -384,6 +388,7 @@ async def main():
     kernel.WaitForSingleObject.restype = wintypes.DWORD
     kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     # A second double-click reopens the original page. No URL or token is persisted.
+    # Keep the original event ID to prevent concurrent copies writing the same vault.
     event = kernel.CreateEventW(None, False, False, "Local\\OneByOne_KR_Open_v13")
     existed = ctypes.get_last_error() == 183
     if not event:

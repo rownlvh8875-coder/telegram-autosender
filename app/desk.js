@@ -47,6 +47,8 @@ function desktop() {
   function setFile(f) {
     attachment = f || null;
     text('fileSummary', filename(f));
+    show('filePreview', !!f);
+    text('fileCaption', filename(f));
     show('fileStrip', !!f);
     text('attach', f ? '첨부 변경' : '파일 첨부');
     const ico = node('i');
@@ -58,7 +60,6 @@ function desktop() {
     const notes = [
       r?.group,
       r?.mode === '추가' ? '공통 + 개별 문구' : r?.mode === '대체' ? '개별 문구로 대체' : '',
-      attachment ? '파일 1개' : '',
     ].filter(Boolean);
     text('previewMeta', notes.join('  ·  '));
     show('previewMeta', notes.length);

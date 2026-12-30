@@ -60,6 +60,10 @@ def bundle(work, cache):
             "updater.py",
             "style.css",
             "index.html",
+            "sendwing.css",
+            "sendwing.svg",
+            "airmail.svg",
+            "horizon.svg",
         ):
             put(
                 payload,
@@ -103,7 +107,7 @@ def build(cache=None):
         subprocess.run(
             ["go", "run", RES_TOOL, "make", "--arch", "amd64"], cwd=work, check=True
         )
-        target = dist / "OneByOne.exe"
+        target = dist / "SendWing.exe"
         env = {**os.environ, "GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0"}
         subprocess.run(
             [
@@ -125,8 +129,11 @@ def build(cache=None):
         if not image.startswith(b"MZ") or image.count(data) != 1:
             raise ValueError("Bad executable or payload")
         digest = hashlib.sha256(image).hexdigest()
+        # Older updaters select this exact filename. Keep both files byte-identical.
+        legacy = dist / "OneByOne.exe"
+        shutil.copyfile(target, legacy)
         (dist / "SHA256SUMS.txt").write_bytes(
-            (digest + "  OneByOne.exe\n").encode("ascii")
+            "".join(f"{digest}  {p.name}\n" for p in (target, legacy)).encode("ascii")
         )
         print(target.name, len(image), digest)
 

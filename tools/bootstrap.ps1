@@ -4,7 +4,7 @@ $root = Split-Path -Parent $PSScriptRoot
 $runtime = Join-Path $root 'runtime'
 if (Test-Path -LiteralPath $runtime) {throw 'A runtime folder already exists. Use a fresh checkout.'}
 if (-not [Environment]::Is64BitOperatingSystem) {throw 'Windows x64 is required.'}
-$temp = Join-Path ([IO.Path]::GetTempPath()) ('onebyone-' + [guid]::NewGuid().ToString('N'))
+$temp = Join-Path ([IO.Path]::GetTempPath()) ('sendwing-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temp | Out-Null
 try {
     $archive = Join-Path $temp 'python.zip'
